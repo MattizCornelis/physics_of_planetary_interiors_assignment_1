@@ -202,12 +202,10 @@ if __name__ == "__main__":
     n = m1.n
 
     T, r = construct_T(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho_layers, t_layers, n)
-    np.save("T.npy", T)
     r_m, m, _ = m1.mass(t_layers, rho_layers, n)
     g = m1.gravity(m, r_m)
     _, p = m1.pressure(t_layers, rho_layers, n, g, r_m)
     rho = eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T, p, r, t_layers)
-    np.save("rho.npy", rho)
     plt.plot(r, T)
     plt.show()
     plt.plot(r, rho)
