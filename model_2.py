@@ -137,6 +137,7 @@ if __name__ == "__main__":
     np.save("T.npy", T)
     _, p = m1.pressure(t_layers, rho_layers, n, g, r_m)
     rho = eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T, p, r, t_layers)
+    np.save("rho.npy", rho)
     plt.plot(r, T)
     plt.show()
     plt.plot(r, rho)
