@@ -73,6 +73,31 @@ def mass(t_layers, rho_layers, n):
 
     return r_log, mass_log, moi_log
 
+def mass_cont(rho, r):
+    M_curr = 0
+    moi_curr = 0
+
+    mass_log = []
+    moi_log = []
+
+    for rs in r:
+        idx = np.where(r == rs)[0][0]
+        dr = r[idx + 1] - r[idx]
+        r_next, M_next = Euler_M(M_curr, rs, dr, rho[idx], dM)
+        _, moi_next = Euler_moi(moi_curr, rs, dr, rho[idx], dmoi)
+
+        mass_log.append(M_next)
+        moi_log.append(moi_next)
+
+        M_curr = M_next
+        moi_curr = moi_next
+
+    for i in range(len(moi_log)):
+        if r[i] != 0.0 and mass_log[i] != 0.0:
+            moi_log[i] /= mass_log[i] * r[i] ** 2
+
+    return mass_log, moi_log
+
 def gravity(M, r):
     G = 6.674e-11
     return G * np.array(M) / (np.array(r)**2)
@@ -98,6 +123,23 @@ def pressure(t_layers, rho_layers, n, g_lst, r_lst):
         p_current = p_next
 
     return r_log, pressure_log
+
+def press_cont(rho, r, g_lst):
+    p_current = 0
+
+    pressure_log = [p_current]
+
+    for rs in r:
+        idx = np.where(r == rs)[0][0]
+        dr = r[idx + 1] - r[idx]
+
+        r_next, p_next = Euler_p(p_current, rs, dr, rho[idx], g_lst[idx], dp)
+
+        pressure_log.append(p_next)
+        p_current = p_next
+
+    return pressure_log
+
 
 def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref):
     x_0 = x_0_scaled * x_norm
