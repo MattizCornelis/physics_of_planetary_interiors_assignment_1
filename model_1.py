@@ -10,6 +10,8 @@ that fit the observations (min/mean/max)
 import numpy as np
 import matplotlib.pyplot as plt
 
+n = 10000
+
 def dM(r, rho):
     return 4 * np.pi * rho * r ** 2
 
@@ -149,6 +151,5 @@ def print_plot(t_layers, rho_layers, n):
 if __name__ == '__main__':
     t_layers = np.array([3228e3, 2091e3, 703e3, 30e3]) # [m]
     rho_layers = np.array([10401, 4898, 3691, 2900]) # [kg/m^3]
-    n = 10000
 
     print_plot(t_layers, rho_layers, n)

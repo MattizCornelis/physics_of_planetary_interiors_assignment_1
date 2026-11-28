@@ -33,10 +33,8 @@ def assess_layer(Ra):
     else:
         return "convective"
 
-def cond_T(T_0, T_1, r):
-    a = (T_1 - T_0) / (r[-1] - r[0])
-    b = T_0 - a * r[0]
-    return a * r + b
+def spline(y1, y2, x1, x2, n):
+    return np.linspace(y1, y2, n + 1)[1:], np.linspace(x1, x2, n + 1)[1:]
 
 def du(D, Ra):
     Ra_crit = 1000
@@ -45,31 +43,18 @@ def du(D, Ra):
 def dT_dz(alpha, g, T, Cp):
     return (alpha * g * T) / Cp
 
-def conv_T(T_0, T_1, r, du, alpha, g, Cp):
+def conv_T(T_0, T_1, r0, r1, du, alpha, g, Cp):
     T_avg = (T_0 + T_1) / 2.0
-    r_m0 = r[0] + du
-    r_m1 = r[-1] - du
+    r_l = r0 + du
+    r_u = r1 - du
 
-    r_mid_idx = np.where((r <= r_m1) & (r >= r_m0))[0]
-    r_mid = r[r_mid_idx[0]:r_mid_idx[-1]+1]
-    r_u = r[r_mid_idx[-1]+1:]
-    r_l = r[:r_mid_idx[0]]
+    a = -dT_dz(alpha, g, T_avg, Cp)
+    r_avg = (r0 + r1) / 2
+    b = T_avg - a * r_avg
+    T_l = a * r_l + b
+    T_u = a * r_u + b
 
-    a_m = -dT_dz(alpha, g, T_avg, Cp)
-    r_avg = (r[0] + r[-1]) / 2
-    b_m = T_avg - a_m * r_avg
-    T_mid = a_m * r_mid + b_m
-
-    a_u = (T_mid[-1] - T_1) / (r_mid[-1] - r_u[-1])
-    b_u = T_1 - a_u * r_u[-1]
-    T_u = a_u * r_u + b_u
-
-    a_l = (T_mid[0] - T_0) / (r_mid[0] - r_l[0])
-    b_l = T_0 - a_l * r_l[0]
-    T_l = a_l * r_l + b_l
-
-    T_conv = np.concatenate((T_l, T_mid, T_u))
-    return T_conv
+    return T_l, r_l, T_u, r_u
 
 def construct_T(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, K_layers, rho_layers, t_layers, n):
     DT_layers = np.zeros_like(t_layers)
@@ -82,31 +67,52 @@ def construct_T(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, K_layer
     g_layers = np.zeros_like(t_layers)
     for i in range(r_layers.shape[0]):
         if i == 0:
-            g_ind = np.where((r <= r_layers[i]))[0]
+            g_idx = np.where((r <= r_layers[i]))[0]
         else:
-            g_ind = np.where((r <= r_layers[i]) & (r > r_layers[i - 1]))[0]
-        g_layer = g[g_ind[0]:g_ind[-1] + 1]
+            g_idx = np.where((r <= r_layers[i]) & (r > r_layers[i - 1]))[0]
+        g_layer = g[g_idx[0]:g_idx[-1] + 1]
         g_layers[i] = np.mean(g_layer)
     Ra_layers = Ra(rho_layers, alpha_layers, g_layers, DT_layers, t_layers, kappa(k_layers, rho_layers, Cp_layers), eta_layers)
     T_list = []
+    r_list = []
     for i in range(t_layers.shape[0]):
         type = assess_layer(Ra_layers[i])
         if i == 0:
-            idx = np.where(r <= r_layers[i])[0]
+            r0 = 0
         else:
-            idx = np.where((r <= r_layers[i]) & (r > r_layers[i - 1]))[0]
-        r_curr = r[idx[0]:idx[-1] + 1]
-        if type == "conductive":
-            T = cond_T(T_bounds[i], T_bounds[i + 1], r_curr)
-        else:
-            T = conv_T(T_bounds[i], T_bounds[i + 1], r_curr, du(t_layers[i], Ra_layers[i]), alpha_layers[i], g_layers[i], Cp_layers[i])
-        if i == 0:
-            T_list.append(T)
-        else:
-            T_list.append(T)
+            r0 = r_layers[i - 1]
+        r1 = r_layers[i]
 
-    T_layers = np.concatenate(T_list)
-    return T_layers
+        if i == 0:
+            T_list.append(T_bounds[0])
+            r_list.append(r0)
+
+        if type == "convective":
+            T_l, r_l, T_u, r_u = conv_T(T_bounds[i], T_bounds[i + 1], r0, r1, du(t_layers[i], Ra_layers[i]),
+                                        alpha_layers[i], g_layers[i], Cp_layers[i])
+            T_list.append(T_l)
+            r_list.append(r_l)
+            T_list.append(T_u)
+            r_list.append(r_u)
+
+        T_list.append(T_bounds[i+1])
+        r_list.append(r1)
+
+    T = np.interp(r, r_list, T_list)
+    return T, r
+
+def eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T, p, r, t_layers):
+    rho = np.zeros_like(T)
+    r_layers = np.cumsum(t_layers)
+    rho_layer = []
+
+    for i in range(t_layers.shape[0]):
+        if i == 0:
+            layer_idx = np.where(r <= r_layers[i])[0]
+        else:
+            layer_idx = np.where((r <= r_layers[i]) & (r > r_layers[i-1]))[0]
+        T_curr = T[layer_idx[0]:layer_idx[-1] + 1]
+        p_curr = p[layer_idx[0]:layer_idx[-1] + 1]
 
 if __name__ == "__main__":
     T_bounds = np.array([5400.0, 5050.0, 4000.0, 1200.0, 737.0])
@@ -117,11 +123,9 @@ if __name__ == "__main__":
     K_layers = np.array([165e9, 125e9, 210e9, 75e9])
     rho_layers = np.array([12800, 10900, 4500, 2900])
     t_layers = np.array([1200e3, 1950e3, 2851.8e3, 50e3])
-    n = 10000
+    n = m1.n
 
-    r, M, _ = m1.mass(t_layers, rho_layers, n)
-
-    T = construct_T(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, K_layers, rho_layers, t_layers, n)
+    T, r = construct_T(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, K_layers, rho_layers, t_layers, n)
     np.save("T.npy", T)
     plt.plot(r, T)
     plt.show()
