@@ -102,9 +102,8 @@ def construct_T(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, K_layer
     return T, r
 
 def eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T, p, r, t_layers):
-    rho = np.zeros_like(T)
     r_layers = np.cumsum(t_layers)
-    rho_layer = []
+    rho_list = []
 
     for i in range(t_layers.shape[0]):
         if i == 0:
@@ -113,6 +112,12 @@ def eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T, p, r, t
             layer_idx = np.where((r <= r_layers[i]) & (r > r_layers[i-1]))[0]
         T_curr = T[layer_idx[0]:layer_idx[-1] + 1]
         p_curr = p[layer_idx[0]:layer_idx[-1] + 1]
+        dT = T_curr - T_0_layers[i]
+        dp = p_curr - p_0_layers[i]
+        rho = rho_0_layers[i] * (1 - alpha_layers[i] * dT + (1 / K_layers[i]) * dp)
+        rho_list.append(rho)
+    rho_layers = np.concatenate(rho_list)
+    return rho_layers
 
 if __name__ == "__main__":
     T_bounds = np.array([5400.0, 5050.0, 4000.0, 1200.0, 737.0])
@@ -120,12 +125,22 @@ if __name__ == "__main__":
     k_layers = np.array([50.0, 40.0, 4.0, 2.5])
     Cp_layers = np.array([650.0, 780.0, 1200.0, 1000.0])
     eta_layers = np.array([1e20, 1e-2, 1e21, 1e25])
-    K_layers = np.array([165e9, 125e9, 210e9, 75e9])
+    K_layers = np.array([1250e9, 800e9, 320e9, 80e9])
     rho_layers = np.array([12800, 10900, 4500, 2900])
     t_layers = np.array([1200e3, 1950e3, 2851.8e3, 50e3])
+    rho_0_layers = np.array([12400.0, 9900.0, 3350.0, 2850.0])
+    T_0_layers = np.array([5050.0, 4000.0, 1200.0, 737.0])
+    p_0_layers = np.array([255e9, 125e9, 1.3e9, 9.2e6])
     n = m1.n
+
+    r_m, m, _ = m1.mass(t_layers, rho_layers, n)
+    g = m1.gravity(m, r_m)
 
     T, r = construct_T(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, K_layers, rho_layers, t_layers, n)
     np.save("T.npy", T)
+    _, p = m1.pressure(t_layers, rho_layers, n, g, r_m)
+    rho = eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T, p, r, t_layers)
     plt.plot(r, T)
+    plt.show()
+    plt.plot(r, rho)
     plt.show()
