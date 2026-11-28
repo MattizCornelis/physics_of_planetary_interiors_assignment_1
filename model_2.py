@@ -27,7 +27,7 @@ def kappa(k, rho, Cp):
     return k / (rho * Cp)
 
 def assess_layer(Ra):
-    Ra_crit = 1000
+    Ra_crit = 450
     if Ra <= Ra_crit:
         return "conductive"
     else:
@@ -37,7 +37,7 @@ def spline(y1, y2, x1, x2, n):
     return np.linspace(y1, y2, n + 1)[1:], np.linspace(x1, x2, n + 1)[1:]
 
 def du(D, Ra):
-    Ra_crit = 1000
+    Ra_crit = 450
     return min(D / 2, D * (Ra_crit / Ra) ** (1 / 3))
 
 def dT_dz(alpha, g, T, Cp):
