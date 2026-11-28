@@ -85,7 +85,7 @@ def pressure(t_layers, rho_layers, n, g_lst, r_lst):
     pressure_log = [p_current]
     r_log = [R]
 
-    for r_curr in np.arange(R, 0, -dr):
+    for r_curr in np.arange(R, dr, -dr):
         current_rho = rho(rho_layers, t_layers, r_curr)
 
         idx_g = np.argmin(np.abs(np.array(r_lst) - r_curr))
@@ -122,6 +122,8 @@ def print_plot(t_layers, rho_layers, n):
         r_p[i] = r_p[i] * 1e-3
         p[i] = p[i] * 1e-9
 
+    print(len(r_M), len(r_p), len(M), len(p))
+    print(r_M[0], r_M[-1], r_p[0], r_p[-1])
     print("--- Model Output Values ---")
     print(f"Total Mass: {M[-1]:.4e} kg")
     print(f"Total Mass Moment of Inertia: {moi[-1]:.4}")
