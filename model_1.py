@@ -82,7 +82,10 @@ def mass_cont(rho, r):
 
     for rs in r:
         idx = np.where(r == rs)[0][0]
-        dr = r[idx + 1] - r[idx]
+        if rs != r[-1]:
+            dr = r[idx + 1] - r[idx]
+        else:
+            dr = r[idx] - r[idx - 1]
         r_next, M_next = Euler_M(M_curr, rs, dr, rho[idx], dM)
         _, moi_next = Euler_moi(moi_curr, rs, dr, rho[idx], dmoi)
 
@@ -131,7 +134,10 @@ def press_cont(rho, r, g_lst):
 
     for rs in r:
         idx = np.where(r == rs)[0][0]
-        dr = r[idx + 1] - r[idx]
+        if rs != r[-1]:
+            dr = r[idx + 1] - r[idx]
+        else:
+            dr = r[idx] - r[idx - 1]
 
         r_next, p_next = Euler_p(p_current, rs, dr, rho[idx], g_lst[idx], dp)
 
