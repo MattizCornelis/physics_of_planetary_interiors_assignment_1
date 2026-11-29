@@ -3,17 +3,18 @@ import matplotlib.pyplot as plt
 import model_1 as m1
 import scipy as sp
 
-def opt_1(m_ref, moi_ref, R_ref, t_layers, rho_layers, n):
+def opt_1(m_ref, moi_ref, R_ref, t_layers, fractions, n):
 
-    x_0 = np.concatenate([t_layers, rho_layers])
+    x_0 = np.concatenate([t_layers, fractions])
     x_norms = 10**(np.floor(np.log10(x_0)))
     x_0_scaled = x_0 / x_norms
     x_l = x_0_scaled * 0.9
     x_u = x_0_scaled * 1.1
+    linear_constraint = sp.optimize.LinearConstraint([[0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]], [1, 1, 1, 1, 1], [1, 1, 1, 1, 1])
     x_bounds = sp.optimize.Bounds(x_l, x_u)
     def obj(x_0_scaled):
         return m1.opt_obj(x_0_scaled, x_norms, n, R_ref, m_ref, moi_ref)
-    sol = sp.optimize.minimize(obj, x_0_scaled, method='trust-constr', bounds=x_bounds)
+    sol = sp.optimize.minimize(obj, x_0_scaled, method='trust-constr', bounds=x_bounds, constraints=linear_constraint)
 
     return sol.x * x_norms
 
@@ -25,17 +26,18 @@ if __name__ == "__main__":
     moi_ref_m = (moi_ref_l + moi_ref_h) / 2
     R_ref = 6052e3  # [m]
 
-    t_init = np.array([3228e3, 2091e3, 703e3, 30e3])       # [m]
-    rho_init = np.array([10401.0, 4898.0, 3691.0, 2900.0])  # [kg/m^3]
+    t_init = np.array([1200.0e3, 2028.0e3, 2091.0e3, 693.0e3, 40.0e3])       # [m]
+    fractions_init = np.ones(12)
     n = m1.n
 
     mois_ref = np.array([moi_ref_l, moi_ref_h, moi_ref_m])
     labels = ["Low moi", "High moi", "Mean moi"]
 
     for i in range(mois_ref.size):
-        x_opt = opt_1(m_ref, mois_ref[i], R_ref, t_init, rho_init, n)
+        x_opt = opt_1(m_ref, mois_ref[i], R_ref, t_init, fractions_init, n)
         t_opt = x_opt[:4]
-        rho_opt = x_opt[4:]
+        fractions_opt = x_opt[4:]
+        rho_opt = m1.rho_comp(fractions_opt)
         r_M, M, moi = m1.mass(t_opt, rho_opt, n)
         print(f"=== {labels[i]} (target = {mois_ref[i]:.3f}) ===")
         print(f"t_layers [km]:      {np.round(t_opt * 1e-3, 2)} (R_out = {np.sum(t_opt)/1e3:.2f} km)")

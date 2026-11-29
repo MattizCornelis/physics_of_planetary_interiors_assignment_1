@@ -9,6 +9,7 @@ that fit the observations (min/mean/max)
 
 import numpy as np
 import matplotlib.pyplot as plt
+import composition as comp
 
 n = 10000
 
@@ -35,6 +36,26 @@ def Euler_moi(moi_0, r_0, dr, rho, dmoi):
     r = r_0 + dr
     moi = moi_0 + dr * dmoi(r_0, rho)
     return r, moi
+
+def rho_comp(fractions):
+    minerals = comp.minerals
+    layers = 0
+    rho_layers = []
+    for mineral in minerals:
+        if minerals[mineral]["layer"] > layers:
+            layers = minerals[mineral]["layer"]
+    for layer in range(layers):
+        rho_curr = []
+        j = 0
+        count = 0
+        for mineral in minerals:
+            if minerals[mineral]["layer"] == layer + 1:
+                rho_curr.append(minerals[mineral]["rho"] * fractions[j])
+                count += fractions[j]
+            j += 1
+        rho_layers.append(np.sum(rho_curr) / count)
+    return rho_layers
+
 
 def rho(rho_layers, t_layers, r):
     r_layers = np.cumsum(t_layers)
@@ -150,7 +171,8 @@ def press_cont(rho, r, g_lst):
 def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref):
     x_0 = x_0_scaled * x_norm
     t_layers = x_0[:4]
-    rho_layers = x_0[4:]
+    fractions = x_0[4:]
+    rho_layers = rho_comp(fractions)
     r_M, m, moi = mass(t_layers, rho_layers, n)
     R_out, m_out, moi_out = r_M[-1], m[-1], moi[-1]
     m_err = (m_out - m_ref) / m_ref
@@ -200,6 +222,7 @@ def print_plot(t_layers, rho_layers, n):
 
 if __name__ == '__main__':
     t_layers = np.array([3228e3, 2091e3, 703e3, 30e3]) # [m]
-    rho_layers = np.array([10401, 4898, 3691, 2900]) # [kg/m^3]
+    fractions = np.ones(12)
+    rho_layers = rho_comp(fractions) # [kg/m^3]
 
     print_plot(t_layers, rho_layers, n)
