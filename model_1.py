@@ -37,7 +37,7 @@ def Euler_moi(moi_0, r_0, dr, rho, dmoi):
     moi = moi_0 + dr * dmoi(r_0, rho)
     return r, moi
 
-def rho_comp(fractions):
+def char_comp(fractions, key):
     minerals = comp.minerals
     layers = 0
     rho_layers = []
@@ -50,11 +50,11 @@ def rho_comp(fractions):
         count = 0
         for mineral in minerals:
             if minerals[mineral]["layer"] == layer + 1:
-                rho_curr.append(minerals[mineral]["rho"] * fractions[j])
+                rho_curr.append(minerals[mineral][key] * fractions[j])
                 count += fractions[j]
             j += 1
         rho_layers.append(np.sum(rho_curr) / count)
-    return rho_layers
+    return np.array(rho_layers)
 
 
 def rho(rho_layers, t_layers, r):
@@ -74,8 +74,8 @@ def mass(t_layers, rho_layers, n):
     mass_log = []
     moi_log = []
     r_log = []
-
-    for r_curr in np.arange(0, R, dr):
+    for i in range(n):
+        r_curr = i * dr
         current_rho = rho(rho_layers, t_layers, r_curr)
 
         r_next, M_next = Euler_M(M_curr, r_curr, dr, current_rho, dM)
@@ -134,7 +134,8 @@ def pressure(t_layers, rho_layers, n, g_lst, r_lst):
     pressure_log = [p_current]
     r_log = [R]
 
-    for r_curr in np.arange(R, dr, -dr):
+    for i in range(n, 1, -1):  # n-1 steps -> n points: R, ..., dr
+        r_curr = i * dr
         current_rho = rho(rho_layers, t_layers, r_curr)
 
         idx_g = np.argmin(np.abs(np.array(r_lst) - r_curr))
@@ -146,33 +147,33 @@ def pressure(t_layers, rho_layers, n, g_lst, r_lst):
         pressure_log.append(p_next)
         p_current = p_next
 
-    return r_log, pressure_log
+    return r_log[::-1], pressure_log[::-1]
 
 def press_cont(rho, r, g_lst):
+    dr = r[1] - r[0]
     p_current = 0
 
     pressure_log = [p_current]
 
-    for rs in r:
-        idx = np.where(r == rs)[0][0]
-        if rs != r[-1]:
-            dr = r[idx + 1] - r[idx]
-        else:
-            dr = r[idx] - r[idx - 1]
+    for rs in r[-1:0:-1]:
+        idx = np.where(rs == r)[0][0]
+        current_rho = rho[idx]
 
-        r_next, p_next = Euler_p(p_current, rs, dr, rho[idx], g_lst[idx], dp)
+        g = g_lst[idx]
+
+        _, p_next = Euler_p(p_current, rs, dr, current_rho, g, dp)
 
         pressure_log.append(p_next)
         p_current = p_next
 
-    return pressure_log
+    return np.array(pressure_log[::-1])
 
 
 def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref):
     x_0 = x_0_scaled * x_norm
-    t_layers = x_0[:4]
-    fractions = x_0[4:]
-    rho_layers = rho_comp(fractions)
+    t_layers = x_0[:5]
+    fractions = x_0[5:]
+    rho_layers = char_comp(fractions, "rho")
     r_M, m, moi = mass(t_layers, rho_layers, n)
     R_out, m_out, moi_out = r_M[-1], m[-1], moi[-1]
     m_err = (m_out - m_ref) / m_ref
@@ -223,6 +224,6 @@ def print_plot(t_layers, rho_layers, n):
 if __name__ == '__main__':
     t_layers = np.array([3228e3, 2091e3, 703e3, 30e3]) # [m]
     fractions = np.ones(12)
-    rho_layers = rho_comp(fractions) # [kg/m^3]
+    rho_layers = char_comp(fractions, "rho") # [kg/m^3]
 
     print_plot(t_layers, rho_layers, n)

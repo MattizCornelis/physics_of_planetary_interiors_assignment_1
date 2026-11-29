@@ -7,6 +7,9 @@ minerals = {
         "Cp": 800.0,
         "k": 100.0,
         "eta": 1.0e18,
+        "rho_0": 8300.0,
+        "T_0": 300.0,
+        "p_0": 1e5
     },
     "liquid_iron": {
         "layer": 2,
@@ -15,7 +18,10 @@ minerals = {
         "alpha": 9.2e-5,
         "Cp": 825.0,
         "k": 100.0,
-        "eta": 0.0,
+        "eta": 1e-2,
+        "rho_0": 7019.0,
+        "T_0": 1811.0,
+        "p_0": 1e5
     },
     "FeS_troilite": {
         "layer": 2,
@@ -24,7 +30,10 @@ minerals = {
         "alpha": 5.5e-5,
         "Cp": 850.0,
         "k": 50.0,
-        "eta": 0.0,
+        "eta": 1e-2,
+        "rho_0": 4900.0,
+        "T_0": 300.0,
+        "p_0": 1e5
     },
     "FeSi": {
         "layer": 2,
@@ -33,7 +42,10 @@ minerals = {
         "alpha": 4.2e-5,
         "Cp": 710.0,
         "k": 60.0,
-        "eta": 0.0,
+        "eta": 1e-2,
+        "rho_0": 6543.0,
+        "T_0": 300.0,
+        "p_0": 1e5
     },
     "bridgmanite_MgSiO3": {
         "layer": 3,
@@ -43,6 +55,9 @@ minerals = {
         "Cp": 1250.0,
         "k": 8.5,
         "eta": 1.0e22,
+        "rho_0": 4108.0,
+        "T_0": 300.0,
+        "p_0": 1e5
     },
     "periclase_MgO": {
         "layer": 3,
@@ -52,6 +67,9 @@ minerals = {
         "Cp": 1280.0,
         "k": 15.0,
         "eta": 1.0e22,
+        "rho_0": 3583.0,
+        "T_0": 300.0,
+        "p_0": 1e5
     },
     "wustite_FeO": {
         "layer": 3,
@@ -61,6 +79,9 @@ minerals = {
         "Cp": 780.0,
         "k": 6.0,
         "eta": 1.0e22,
+        "rho_0": 5989.0,
+        "T_0": 300.0,
+        "p_0": 1e5
     },
     "olivine_forsterite_Mg2SiO4": {
         "layer": 4,
@@ -70,6 +91,9 @@ minerals = {
         "Cp": 1180.0,
         "k": 4.2,
         "eta": 1.0e20,
+        "rho_0": 3227.0,
+        "T_0": 300.0,
+        "p_0": 1e5
     },
     "orthopyroxene_enstatite_Mg2Si2O6": {
         "layer": 4,
@@ -79,6 +103,9 @@ minerals = {
         "Cp": 1150.0,
         "k": 4.0,
         "eta": 1.0e20,
+        "rho_0": 3215.0,
+        "T_0": 300.0,
+        "p_0": 1e5
     },
     "orthopyroxene_ferrosilite_Fe2Si2O6": {
         "layer": 4,
@@ -88,6 +115,9 @@ minerals = {
         "Cp": 950.0,
         "k": 3.2,
         "eta": 1.0e20,
+        "rho_0": 4014.0,
+        "T_0": 300.0,
+        "p_0": 1e5
     },
     "basalt_plagioclase_anorthite": {
         "layer": 5,
@@ -97,6 +127,9 @@ minerals = {
         "Cp": 1050.0,
         "k": 2.0,
         "eta": 1.0e24,
+        "rho_0": 2900.0,
+        "T_0": 300.0,
+        "p_0": 1e5
     },
     "basalt_clinopyroxene_diopside": {
         "layer": 5,
@@ -106,5 +139,8 @@ minerals = {
         "Cp": 1080.0,
         "k": 3.5,
         "eta": 1.0e24,
+        "rho_0": 3278.0,
+        "T_0": 300.0,
+        "p_0": 1e5
     },
 }

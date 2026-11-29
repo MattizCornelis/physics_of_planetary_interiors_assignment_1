@@ -19,6 +19,8 @@ import matplotlib.pyplot as plt
 
 import model_1 as m1
 
+T_bounds = np.array([5160.0, 4940.0, 3630.0, 1810.0, 1580.0, 740.0])
+
 
 def Ra(rho, alpha, g, DT, D, kappa, eta):
     return (rho * alpha * g * DT * D**3) / (kappa * eta)
@@ -35,21 +37,34 @@ def assess_layer(Ra):
 
 def du(D, Ra):
     Ra_crit = 450
-    return min(D / 2, D * (Ra_crit / Ra) ** (1 / 3))
+    Ra_max = 1e8
+    if Ra <= Ra_max:
+        return min(D / 2, D * (Ra_crit / Ra) ** (1 / 3))
+    else:
+        return 0
 
 def dT_dz(alpha, g, T, Cp):
     return (alpha * g * T) / Cp
 
 def conv_T(T_0, T_1, r0, r1, du, alpha, g, Cp):
     T_avg = (T_0 + T_1) / 2.0
-    r_l = r0 + du
-    r_u = r1 - du
+    if du != 0:
+        r_l = r0 + du
+        r_u = r1 - du
 
-    a = -dT_dz(alpha, g, T_avg, Cp)
-    r_avg = (r0 + r1) / 2
-    b = T_avg - a * r_avg
-    T_l = a * r_l + b
-    T_u = a * r_u + b
+        a = -dT_dz(alpha, g, T_avg, Cp)
+        r_avg = (r0 + r1) / 2
+        b = T_avg - a * r_avg
+        T_l = a * r_l + b
+        #T_l = min(T_0, T_l)
+        T_u = a * r_u + b
+        #T_u = max(T_1, T_u)
+    else:
+        T_l = T_0
+        T_u = T_1
+        r_avg = (r0 + r1) / 2
+        r_l = r_avg
+        r_u = r_avg
 
     return T_l, r_l, T_u, r_u
 
@@ -154,6 +169,8 @@ def eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T, p, r, t
     for i in range(t_layers.shape[0]):
         if i == 0:
             layer_idx = np.where(r <= r_layers[i])[0]
+        elif i == t_layers.shape[0] - 1:
+            layer_idx = np.where(r > r_layers[i - 1])[0]
         else:
             layer_idx = np.where((r <= r_layers[i]) & (r > r_layers[i-1]))[0]
         T_curr = T[layer_idx[0]:layer_idx[-1] + 1]
@@ -170,35 +187,71 @@ def iterate(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_l
     tol = 1e-8
     count_max = 100
     drho = tol + 1
-    while drho > tol and count < count_max:
+    drho_last = drho
+    rhos = []
+    drhos = []
+    while drho > tol and count < count_max and drho <= 2.0 * drho_last:
+        drho_last = drho
         T, r = T_cont(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_layers)
         m, _ = m1.mass_cont(rho, r)
         g = m1.gravity(m, r)
         p = m1.press_cont(rho, r, g)
         rho_new = eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T, p, r, t_layers)
-        drho = abs(np.max((rho_new - rho) / rho))
-        rho = rho_new
+        drho = np.max(np.abs((rho_new - rho) / rho))
+        w = 0.3
+        rho = (1 - w) * rho + w * rho_new
         count += 1
+        rhos.append(rho)
+        drhos.append(drho)
 
     if count >= count_max:
-        print("Maximum number of iterations reached")
+        print(f"Maximum number of iterations reached, exited with relative difference of {drho}")
     if drho <= tol:
-        print(f"Desired tolerance reached after {count} iteration(s) with an error of {drho}")
+        print(f"Desired tolerance reached after {count} iteration(s) with a relative difference of {drho}")
+    if drho >= 2.0 * drho_last:
+        print(f"Iterations started to diverge: early stop was required after {count} iterations with a relative difference of {drho}")
 
     return rho
 
+def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref):
+    x_0 = x_0_scaled * x_norm
+    t_layers = x_0[:5]
+    fractions = x_0[5:]
+    rho_layers = m1.char_comp(fractions, "rho")
+    alpha_layers = m1.char_comp(fractions, "alpha")
+    k_layers = m1.char_comp(fractions, "k")
+    Cp_layers = m1.char_comp(fractions, "Cp")
+    eta_layers = m1.char_comp(fractions, "eta")
+    T, r = construct_T(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho_layers, t_layers, n)
+    r_m, m, _ = m1.mass(t_layers, rho_layers, n)
+    g = m1.gravity(m, r_m)
+    _, p = m1.pressure(t_layers, rho_layers, n, g, r_m)
+    rho_0_layers = m1.char_comp(fractions, "rho_0")
+    T_0_layers = m1.char_comp(fractions, "T_0")
+    p_0_layers = m1.char_comp(fractions, "p_0")
+    K_layers = m1.char_comp(fractions, "K")
+    rho = eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T, p, r, t_layers)
+    rho = iterate(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_layers, rho_0_layers, T_0_layers,
+                  p_0_layers, K_layers)
+    m, moi = m1.mass_cont(rho, r)
+    R_out, m_out, moi_out = r[-1], m[-1], moi[-1]
+    m_err = (m_out - m_ref) / m_ref
+    moi_err = (moi_out - moi_ref) / moi_ref
+    R_err = (R_out - R_ref) / R_ref
+    return m_err**2 + moi_err**2 + R_err**2
+
 if __name__ == "__main__":
-    T_bounds = np.array([5400.0, 5050.0, 4000.0, 1200.0, 737.0])
-    alpha_layers = np.array([1e-5, 1.3e-5, 2.5e-5, 2.5e-5])
-    k_layers = np.array([50.0, 40.0, 4.0, 2.5])
-    Cp_layers = np.array([650.0, 780.0, 1200.0, 1000.0])
-    eta_layers = np.array([1e20, 1e-2, 1e21, 1e25])
-    K_layers = np.array([1250e9, 800e9, 320e9, 80e9])
-    rho_layers = np.array([12800, 10900, 4500, 2900])
-    t_layers = np.array([1200e3, 1950e3, 2851.8e3, 50e3])
-    rho_0_layers = np.array([12400.0, 9900.0, 3350.0, 2850.0])
-    T_0_layers = np.array([5050.0, 4000.0, 1200.0, 737.0])
-    p_0_layers = np.array([255e9, 125e9, 1.3e9, 9.2e6])
+    fractions = np.ones(12)
+    t_layers = np.array([1200.0e3, 2028.0e3, 2091.0e3, 693.0e3, 40.0e3])
+    rho_layers = m1.char_comp(fractions, "rho")
+    alpha_layers = m1.char_comp(fractions, "alpha")
+    k_layers = m1.char_comp(fractions, "k")
+    Cp_layers = m1.char_comp(fractions, "Cp")
+    eta_layers = m1.char_comp(fractions, "eta")
+    rho_0_layers = m1.char_comp(fractions, "rho_0")
+    T_0_layers = m1.char_comp(fractions, "T_0")
+    p_0_layers = m1.char_comp(fractions, "p_0")
+    K_layers = m1.char_comp(fractions, "K")
     n = m1.n
 
     T, r = construct_T(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho_layers, t_layers, n)
@@ -207,9 +260,15 @@ if __name__ == "__main__":
     _, p = m1.pressure(t_layers, rho_layers, n, g, r_m)
     rho = eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T, p, r, t_layers)
     plt.plot(r, T)
+    plt.xlabel("Radius [m]")
+    plt.ylabel("Temperature [K]")
     plt.show()
     plt.plot(r, rho)
+    plt.xlabel("Radius [m]")
+    plt.ylabel(r"Density [$kg/m^3$]")
     plt.show()
     rho = iterate(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_layers, rho_0_layers, T_0_layers, p_0_layers, K_layers)
     plt.plot(r, rho)
+    plt.xlabel("Radius [m]")
+    plt.ylabel(r"Density [$kg/m^3$]")
     plt.show()
