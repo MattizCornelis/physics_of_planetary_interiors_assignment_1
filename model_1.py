@@ -61,65 +61,39 @@ def rho(rho_layers, t_layers, r):
     r_layers = np.cumsum(t_layers)
     if r >= r_layers[-1]:
         return rho_layers[-1]
-    idx = np.where(r < r_layers)[0][0]
+    idx = np.searchsorted(r_layers, r, side="right")
     return rho_layers[idx]
 
 def mass(t_layers, rho_layers, n):
     R = np.sum(t_layers)
     dr = R / n
+    r_curr = np.arange(n) * dr
+    r_log = r_curr + dr
+    boundaries = np.cumsum(t_layers)
+    layer_idx = np.minimum(np.searchsorted(boundaries, r_curr, side="right"), len(rho_layers) - 1)
+    rho_curr = np.asarray(rho_layers)[layer_idx]
 
-    M_curr = 0
-    moi_curr = 0
-
-    mass_log = []
-    moi_log = []
-    r_log = []
-    for i in range(n):
-        r_curr = i * dr
-        current_rho = rho(rho_layers, t_layers, r_curr)
-
-        r_next, M_next = Euler_M(M_curr, r_curr, dr, current_rho, dM)
-        _, moi_next = Euler_moi(moi_curr, r_curr, dr, current_rho, dmoi)
-
-        r_log.append(r_next)
-        mass_log.append(M_next)
-        moi_log.append(moi_next)
-
-        M_curr = M_next
-        moi_curr = moi_next
-
-    for i in range(len(moi_log)):
-        if r_log[i] != 0.0 and mass_log[i] != 0.0:
-            moi_log[i] /= mass_log[i] * r_log[i]**2
-
+    mass_log = np.cumsum(4 * np.pi * rho_curr * r_curr**2 * dr)
+    moi_log = np.cumsum((8 * np.pi / 3) * rho_curr * r_curr**4 * dr)
+    moi_log = np.divide(moi_log, mass_log * r_log**2, out=np.zeros_like(moi_log), where=(mass_log * r_log**2) != 0)
     return r_log, mass_log, moi_log
 
+def bulk_mass_moi(t_layers, rho_layers):
+    """Exact total mass and normalized moment of inertia for constant-density shells."""
+    r_outer = np.cumsum(t_layers)
+    r_inner = np.r_[0.0, r_outer[:-1]]
+    mass = np.sum((4 * np.pi / 3) * rho_layers * (r_outer**3 - r_inner**3))
+    inertia = np.sum((8 * np.pi / 15) * rho_layers * (r_outer**5 - r_inner**5))
+    moi_factor = inertia / (mass * r_outer[-1]**2)
+    return mass, moi_factor
+
 def mass_cont(rho, r):
-    M_curr = 0
-    moi_curr = 0
-
-    mass_log = []
-    moi_log = []
-
-    for rs in r:
-        idx = np.where(r == rs)[0][0]
-        if rs != r[-1]:
-            dr = r[idx + 1] - r[idx]
-        else:
-            dr = r[idx] - r[idx - 1]
-        r_next, M_next = Euler_M(M_curr, rs, dr, rho[idx], dM)
-        _, moi_next = Euler_moi(moi_curr, rs, dr, rho[idx], dmoi)
-
-        mass_log.append(M_next)
-        moi_log.append(moi_next)
-
-        M_curr = M_next
-        moi_curr = moi_next
-
-    for i in range(len(moi_log)):
-        if r[i] != 0.0 and mass_log[i] != 0.0:
-            moi_log[i] /= mass_log[i] * r[i] ** 2
-
+    r = np.asarray(r)
+    rho = np.asarray(rho)
+    dr = np.diff(r, append=r[-1] + (r[-1] - r[-2]))
+    mass_log = np.cumsum(4 * np.pi * rho * r**2 * dr)
+    moi_log = np.cumsum((8 * np.pi / 3) * rho * r**4 * dr)
+    moi_log = np.divide(moi_log, mass_log * r**2, out=np.zeros_like(moi_log), where=(mass_log * r**2) != 0)
     return mass_log, moi_log
 
 def gravity(M, r):
@@ -138,7 +112,8 @@ def pressure(t_layers, rho_layers, n, g_lst, r_lst):
         r_curr = i * dr
         current_rho = rho(rho_layers, t_layers, r_curr)
 
-        idx_g = np.argmin(np.abs(np.array(r_lst) - r_curr))
+        # r_curr follows the same uniform grid as r_lst, in reverse order.
+        idx_g = i - 1
         g = g_lst[idx_g]
 
         r_next, p_next = Euler_p(p_current, r_curr, dr, current_rho, g, dp)
@@ -151,22 +126,8 @@ def pressure(t_layers, rho_layers, n, g_lst, r_lst):
 
 def press_cont(rho, r, g_lst):
     dr = r[1] - r[0]
-    p_current = 0
-
-    pressure_log = [p_current]
-
-    for rs in r[-1:0:-1]:
-        idx = np.where(rs == r)[0][0]
-        current_rho = rho[idx]
-
-        g = g_lst[idx]
-
-        _, p_next = Euler_p(p_current, rs, dr, current_rho, g, dp)
-
-        pressure_log.append(p_next)
-        p_current = p_next
-
-    return np.array(pressure_log[::-1])
+    increments = np.asarray(rho) * np.asarray(g_lst) * dr
+    return np.cumsum(increments[::-1])[::-1] - increments
 
 
 def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref):
@@ -174,12 +135,12 @@ def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref):
     t_layers = x_0[:4]
     fractions = x_0[4:]
     rho_layers = char_comp(fractions, "rho")
-    r_M, m, moi = mass(t_layers, rho_layers, n)
-    R_out, m_out, moi_out = r_M[-1], m[-1], moi[-1]
+    m_out, moi_out = bulk_mass_moi(t_layers, rho_layers)
+    R_out = np.sum(t_layers)
     m_err = (m_out - m_ref) / m_ref
     moi_err = (moi_out - moi_ref) / moi_ref
     R_err = (R_out - R_ref) / R_ref
-    return m_err**2 + moi_err**2 + R_err**2
+    return m_err**2 + (1e2 * moi_err)**2 + R_err**2
 
 def print_plot(t_layers, rho_layers, n):
     r_M, M, moi = mass(t_layers, rho_layers, n)

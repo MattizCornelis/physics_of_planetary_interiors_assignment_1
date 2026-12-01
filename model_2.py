@@ -186,38 +186,50 @@ def eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T, p, r, t
     rho_layers = np.concatenate(rho_list)
     return rho_layers
 
-def iterate(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_layers, rho_0_layers, T_0_layers, p_0_layers, K_layers):
+def iterate(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_layers, rho_0_layers, T_0_layers, p_0_layers, K_layers, verbose=False, return_info=False):
     count = 0
     tol = 1e-8
     count_max = 100
-    drho = tol + 1
-    drho_last = drho
-    rhos = []
-    drhos = []
-    while drho > tol and count < count_max and drho <= drho_last:
-        drho_last = drho
+    drho = np.inf
+    drho_last = np.inf
+    converged = False
+    diverged = False
+    w = 0.3
+    while count < count_max:
         T, r = T_cont(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_layers)
         m, _ = m1.mass_cont(rho, r)
         g = m1.gravity(m, r)
         p = m1.press_cont(rho, r, g)
         rho_new = eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T, p, r, t_layers)
         drho = np.max(np.abs((rho_new - rho) / rho))
-        w = 0.3
-        rho = (1 - w) * rho + w * rho_new
         count += 1
-        rhos.append(rho)
-        drhos.append(drho)
+        if not np.isfinite(drho) or np.any(~np.isfinite(rho_new)) or np.any(rho_new <= 0):
+            diverged = True
+            break
+        if drho > drho_last:
+            diverged = True
+            break
+        rho = (1 - w) * rho + w * rho_new
+        drho_last = drho
+        if drho <= tol:
+            converged = True
+            break
 
-    if count >= count_max:
+    info = {"converged": converged, "diverged": diverged, "iterations": count, "relative_change": drho}
+    if verbose and count >= count_max and not converged:
         print(f"Maximum number of iterations reached, exited with relative difference of {drho}")
-    if drho <= tol:
+    if verbose and converged:
         print(f"Desired tolerance reached after {count} iteration(s) with a relative difference of {drho}")
-    if drho >= drho_last:
+    if verbose and diverged:
         print(f"Iterations started to diverge: early stop was required after {count} iterations with a relative difference of {drho}")
 
+    if return_info:
+        return rho, info
     return rho
 
-def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref):
+def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref, T_bounds=None):
+    if T_bounds is None:
+        T_bounds = globals()["T_bounds"]
     x_0 = x_0_scaled * x_norm
     t_layers = x_0[:4]
     fractions = x_0[4:]
@@ -235,14 +247,18 @@ def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref):
     p_0_layers = m1.char_comp(fractions, "p_0")
     K_layers = m1.char_comp(fractions, "K")
     rho = eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T, p, r, t_layers)
-    rho = iterate(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_layers, rho_0_layers, T_0_layers,
-                  p_0_layers, K_layers)
+    rho, iteration_info = iterate(
+        T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_layers,
+        rho_0_layers, T_0_layers, p_0_layers, K_layers, return_info=True,
+    )
+    if not iteration_info["converged"]:
+        return 1e3 + min(iteration_info["relative_change"], 1e3)
     m, moi = m1.mass_cont(rho, r)
     R_out, m_out, moi_out = r[-1], m[-1], moi[-1]
     m_err = (m_out - m_ref) / m_ref
     moi_err = (moi_out - moi_ref) / moi_ref
     R_err = (R_out - R_ref) / R_ref
-    return m_err**2 + moi_err**2 + R_err**2
+    return m_err**2 + (1e2 * moi_err)**2 + R_err**2
 
 if __name__ == "__main__":
     fractions = np.ones(12)
