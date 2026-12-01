@@ -3,8 +3,8 @@ import matplotlib.pyplot as plt
 import model_1 as m1
 import model_2 as m2
 
-T_0_l = 4610
-T_0_h = 5710
+T_0_l = 4610 # taken such that core temperature from Aitta is T_mean
+T_0_h = 5710 # Shah 2022
 T_0_m = (T_0_l + T_0_h) / 2
 core_Ts = [T_0_l, T_0_m, T_0_h]
 n = m1.n
