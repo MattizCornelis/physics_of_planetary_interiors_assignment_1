@@ -71,7 +71,7 @@ if __name__ == "__main__":
         fractions_opt_1 = x_opt_1[4:]
         rho_opt_1 = m1.char_comp(fractions_opt_1, "rho")
         r_m_1, m_1, moi_1 = m1.mass(t_opt_1, rho_opt_1, n)
-        """t_init = t_opt_1
+        t_init = t_opt_1
         fractions_init = fractions_opt_1
         x_opt_2 = opt_2(t_init, fractions_init, m_ref, R_ref, mois_ref[i], n)
         t_opt_2 = x_opt_2[:4]
@@ -94,23 +94,23 @@ if __name__ == "__main__":
                       T_0_layers,
                       p_0_layers, K_layers)
         m_2, moi_2 = m1.mass_cont(rho_opt_2, r_opt_2)
-        R_out, m_out, moi_out = r_opt_2[-1], m_2[-1], moi_2[-1]"""
+        R_out, m_out, moi_out = r_opt_2[-1], m_2[-1], moi_2[-1]
         print(f"=== {labels[i]} (target = {mois_ref[i]:.3f}) ===")
         print(f"t_layers (model 1) [km]:      {np.round(t_opt_1 * 1e-3, 2)} (R_out = {np.sum(t_opt_1)/1e3:.2f} km)")
-        #print(f"t_layers (model 2) [km]:      {np.round(t_opt_2 * 1e-3, 2)} (R_out = {np.sum(t_opt_2) / 1e3:.2f} km)")
+        print(f"t_layers (model 2) [km]:      {np.round(t_opt_2 * 1e-3, 2)} (R_out = {np.sum(t_opt_2) / 1e3:.2f} km)")
         print(f"rho_layers (model 1) [kg/m3]: {np.round(rho_opt_1, 1)}")
-        #print(f"rho_layers (model 2) [kg/m3]: {np.round(rho_opt_2, 1)}")
+        print(f"rho_layers (model 2) [kg/m3]: {np.round(rho_opt_2, 1)}")
         print(
             f"Rel errors (model 1) -> M: {(m_1[-1]-m_ref)/m_ref:.2e}, "
             f"MoI: {(moi_1[-1]-mois_ref[i])/mois_ref[i]:.2e}, "
             f"R: {(r_m_1[-1]-R_ref)/R_ref:.2e}\n"
         )
-        #print(
-        #    f"Rel errors (model 2) -> M: {(m_2[-1] - m_ref) / m_ref:.2e}, "
-        #    f"MoI: {(moi_2[-1] - mois_ref[i]) / mois_ref[i]:.2e}, "
-        #    f"R: {(r_opt_2[-1] - R_ref) / R_ref:.2e}\n"
-        #)"""
+        print(
+            f"Rel errors (model 2) -> M: {(m_2[-1] - m_ref) / m_ref:.2e}, "
+            f"MoI: {(moi_2[-1] - mois_ref[i]) / mois_ref[i]:.2e}, "
+            f"R: {(r_opt_2[-1] - R_ref) / R_ref:.2e}\n"
+        )
         np.save(f"t_layers_{labels[i]}_1", t_opt_1)
         np.save(f"rho_layers_{labels[i]}_1", rho_opt_1)
-        """np.save(f"t_layers_{labels[i]}_2", t_opt_2)
-        np.save(f"rho_layers_{labels[i]}_2", rho_opt_2)"""
+        np.save(f"t_layers_{labels[i]}_2", t_opt_2)
+        np.save(f"rho_layers_{labels[i]}_2", rho_opt_2)
