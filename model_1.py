@@ -171,8 +171,8 @@ def press_cont(rho, r, g_lst):
 
 def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref):
     x_0 = x_0_scaled * x_norm
-    t_layers = x_0[:5]
-    fractions = x_0[5:]
+    t_layers = x_0[:4]
+    fractions = x_0[4:]
     rho_layers = char_comp(fractions, "rho")
     r_M, m, moi = mass(t_layers, rho_layers, n)
     R_out, m_out, moi_out = r_M[-1], m[-1], moi[-1]
@@ -200,6 +200,7 @@ def print_plot(t_layers, rho_layers, n):
     print(f"Total Mass Moment of Inertia: {moi[-1]:.4}")
     print(f"Total Radius: {r_M[-1]} km")
     print(f"Total Surface Gravity: {g[-1]:.4} m/s^2")
+    print(f"Core pressure: {max(p):.4} Pa")
 
     plt.plot(r_M, M)
     plt.xlabel('Radius [km]')
@@ -222,7 +223,10 @@ def print_plot(t_layers, rho_layers, n):
     plt.show()
 
 if __name__ == '__main__':
-    t_layers = np.array([3228e3, 2091e3, 703e3, 30e3]) # [m]
+    t_layers = np.array([3228.0e3,  # From Aitta
+                         2091.0e3,  # From Aitta (5319 - 3228)
+                         703.0e3,  # From Aitta (6052 - rest)
+                         30.0e3])  # Aitta
     fractions = np.ones(12)
     rho_layers = char_comp(fractions, "rho") # [kg/m^3]
 

@@ -11,7 +11,8 @@ def opt_1(m_ref, moi_ref, R_ref, t_layers, fractions, n):
     x_0_scaled = x_0 / x_norms
     x_l = x_0_scaled * 0.9
     x_u = x_0_scaled * 1.1
-    linear_constraint = sp.optimize.LinearConstraint([[0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]], [1, 1, 1, 1, 1], [1, 1, 1, 1, 1])
+    A = np.array([[0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1]])
+    linear_constraint = sp.optimize.LinearConstraint(A, [1, 1, 1, 1], [1, 1, 1, 1])
     x_bounds = sp.optimize.Bounds(x_l, x_u)
     def obj(x_0_scaled):
         return m1.opt_obj(x_0_scaled, x_norms, n, R_ref, m_ref, moi_ref)
@@ -25,10 +26,9 @@ def opt_2(t_layers, fractions, m_ref, R_ref, moi_ref, n):
     x_0_scaled = x_0 / x_norms
     x_l = x_0_scaled * 0.9
     x_u = x_0_scaled * 1.1
-    linear_constraint = sp.optimize.LinearConstraint(
-        [[0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
-         [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0],
-         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]], [1, 1, 1, 1, 1], [1, 1, 1, 1, 1])
+    A = np.array([[0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0],
+                  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1]])
+    linear_constraint = sp.optimize.LinearConstraint(A, [1, 1, 1, 1], [1, 1, 1, 1])
     x_bounds = sp.optimize.Bounds(x_l, x_u)
 
     def obj(x_0_scaled):
@@ -45,9 +45,20 @@ if __name__ == "__main__":
     moi_ref_h = 0.361
     moi_ref_m = (moi_ref_l + moi_ref_h) / 2
     R_ref = 6052e3  # [m]
+    T_0_l = 4610
+    T_0_h = 5710
+    T_0_m = (T_0_l + T_0_h) / 2
 
-    t_init = np.array([1200.0e3, 2028.0e3, 2091.0e3, 693.0e3, 40.0e3])       # [m]
+    t_init = np.array([3228.0e3,  # From Aitta
+                         2091.0e3,  # From Aitta (5319 - 3228)
+                         703.0e3,  # From Aitta (6052 - rest)
+                         30.0e3])  # Aitta       # [m]
     fractions_init = np.ones(12)
+    fractions_init[0:5] *= 0.2
+    fractions_init[5:7] *= 0.5
+    fractions_init[7:9] *= 0.5
+    fractions_init[9:] /= 3
+
     T_bounds = m2.T_bounds
     n = m1.n
 
@@ -55,14 +66,16 @@ if __name__ == "__main__":
     labels = ["low_moi", "high_moi", "mean_moi"]
 
     for i in range(mois_ref.size):
-        """x_opt_1 = opt_1(m_ref, mois_ref[i], R_ref, t_init, fractions_init, n)
-        t_opt_1 = x_opt_1[:5]
-        fractions_opt_1 = x_opt_1[5:]
+        x_opt_1 = opt_1(m_ref, mois_ref[i], R_ref, t_init, fractions_init, n)
+        t_opt_1 = x_opt_1[:4]
+        fractions_opt_1 = x_opt_1[4:]
         rho_opt_1 = m1.char_comp(fractions_opt_1, "rho")
-        r_m_1, m_1, moi_1 = m1.mass(t_opt_1, rho_opt_1, n)"""
+        r_m_1, m_1, moi_1 = m1.mass(t_opt_1, rho_opt_1, n)
+        """t_init = t_opt_1
+        fractions_init = fractions_opt_1
         x_opt_2 = opt_2(t_init, fractions_init, m_ref, R_ref, mois_ref[i], n)
-        t_opt_2 = x_opt_2[:5]
-        fractions_opt_2 = x_opt_2[5:]
+        t_opt_2 = x_opt_2[:4]
+        fractions_opt_2 = x_opt_2[4:]
         rho_opt_2_layers = m1.char_comp(fractions_opt_2, "rho")
         alpha_layers = m1.char_comp(fractions_opt_2, "alpha")
         k_layers = m1.char_comp(fractions_opt_2, "k")
@@ -81,23 +94,23 @@ if __name__ == "__main__":
                       T_0_layers,
                       p_0_layers, K_layers)
         m_2, moi_2 = m1.mass_cont(rho_opt_2, r_opt_2)
-        R_out, m_out, moi_out = r_opt_2[-1], m_2[-1], moi_2[-1]
+        R_out, m_out, moi_out = r_opt_2[-1], m_2[-1], moi_2[-1]"""
         print(f"=== {labels[i]} (target = {mois_ref[i]:.3f}) ===")
-        #print(f"t_layers (model 1) [km]:      {np.round(t_opt_1 * 1e-3, 2)} (R_out = {np.sum(t_opt_1)/1e3:.2f} km)")
-        print(f"t_layers (model 2) [km]:      {np.round(t_opt_2 * 1e-3, 2)} (R_out = {np.sum(t_opt_2) / 1e3:.2f} km)")
-        #print(f"rho_layers (model 1) [kg/m3]: {np.round(rho_opt_1, 1)}")
-        print(f"rho_layers (model 2) [kg/m3]: {np.round(rho_opt_2, 1)}")
-        #print(
-        #    f"Rel errors (model 1) -> M: {(m_1[-1]-m_ref)/m_ref:.2e}, "
-        #    f"MoI: {(moi_1[-1]-mois_ref[i])/mois_ref[i]:.2e}, "
-        #    f"R: {(r_m_1[-1]-R_ref)/R_ref:.2e}\n"
-        #)
+        print(f"t_layers (model 1) [km]:      {np.round(t_opt_1 * 1e-3, 2)} (R_out = {np.sum(t_opt_1)/1e3:.2f} km)")
+        #print(f"t_layers (model 2) [km]:      {np.round(t_opt_2 * 1e-3, 2)} (R_out = {np.sum(t_opt_2) / 1e3:.2f} km)")
+        print(f"rho_layers (model 1) [kg/m3]: {np.round(rho_opt_1, 1)}")
+        #print(f"rho_layers (model 2) [kg/m3]: {np.round(rho_opt_2, 1)}")
         print(
-            f"Rel errors (model 2) -> M: {(m_2[-1] - m_ref) / m_ref:.2e}, "
-            f"MoI: {(moi_2[-1] - mois_ref[i]) / mois_ref[i]:.2e}, "
-            f"R: {(r_opt_2[-1] - R_ref) / R_ref:.2e}\n"
+            f"Rel errors (model 1) -> M: {(m_1[-1]-m_ref)/m_ref:.2e}, "
+            f"MoI: {(moi_1[-1]-mois_ref[i])/mois_ref[i]:.2e}, "
+            f"R: {(r_m_1[-1]-R_ref)/R_ref:.2e}\n"
         )
-        #np.save(f"t_layers_{labels[i]}_1", t_opt_1)
-        #np.save(f"rho_layers_{labels[i]}_1", rho_opt_1)
-        np.save(f"t_layers_{labels[i]}_2", t_opt_2)
-        np.save(f"rho_layers_{labels[i]}_2", rho_opt_2)
+        #print(
+        #    f"Rel errors (model 2) -> M: {(m_2[-1] - m_ref) / m_ref:.2e}, "
+        #    f"MoI: {(moi_2[-1] - mois_ref[i]) / mois_ref[i]:.2e}, "
+        #    f"R: {(r_opt_2[-1] - R_ref) / R_ref:.2e}\n"
+        #)"""
+        np.save(f"t_layers_{labels[i]}_1", t_opt_1)
+        np.save(f"rho_layers_{labels[i]}_1", rho_opt_1)
+        """np.save(f"t_layers_{labels[i]}_2", t_opt_2)
+        np.save(f"rho_layers_{labels[i]}_2", rho_opt_2)"""

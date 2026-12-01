@@ -1,146 +1,161 @@
 minerals = {
-    "hcp_iron_solid": {
+    # ==========================================
+    # LAYER 4: CRUST (Ambient Reference State)
+    # ==========================================
+    "CaO": {
+        "layer": 4,
+        "rho": 3340.0,      # (book) v
+        "K": 112.0e9,       # (Speziale et al., 2006) v
+        "alpha": 3.9e-5,    # (Fei, 1995) v
+        "Cp": 934.43,       # (NIST-JANAF) v
+        "k": 9.67,          # (Kingery, 1954) v
+        "eta": 1e23,        # (Steinberger) v
+        "rho_0": 3340.0,    # (book) v
+        "T_0": 298.15,      # (book) v
+        "p_0": 101325       # (book) v
+    },
+    "FeO_crust": {
+        "layer": 4,
+        "rho": 6000.0,      # (book) v
+        "K": 137.8e9,       # (Shah et al., 2022) v
+        "alpha": 3.73e-5,   # (Fei, 1995) v
+        "Cp": 797.85,       # (NIST-JANAF) v
+        "k": 3.3,           # (Akiyama, 1992) v
+        "eta": 1e23,        # (Steinberger) v
+        "rho_0": 6000.0,    # (book) v
+        "T_0": 298.15,      # (book) v
+        "p_0": 101325       # (book) v
+    },
+    "MgO": {
+        "layer": 4,
+        "rho": 3600.0,      # (book) v
+        "K": 160.2e9,       # (Shah et al., 2022) v
+        "alpha": 3.77e-5,   # (Fei, 1995) v
+        "Cp": 1234.15,      # (NIST-JANAF) v
+        "k": 55.2,          # (Hofmeister, 1999) v
+        "eta": 1e23,        # (Steinberger) v
+        "rho_0": 3600.0,    # (book) v
+        "T_0": 298.15,      # (book) v
+        "p_0": 101325       # (book) v
+    },
+    "Al2O3": {
+        "layer": 4,
+        "rho": 3980.0,      # (book) v
+        "K": 253.0e9,       # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "alpha": 2.61e-5,   # (Fei, 1995) v
+        "Cp": 1178.24,      # (NIST-JANAF) v
+        "k": 7.22,          # (NIST SRD 150) v
+        "eta": 1e23,        # (Steinberger) v
+        "rho_0": 3980.0,    # (book) v
+        "T_0": 298.15,      # (book) v
+        "p_0": 101325       # (book) v
+    },
+    "SiO2": {
+        "layer": 4,
+        "rho": 2334.0,      # (book - cristobalite/tridymite polymorph) v
+        "K": 37.8e9,        # (Bass, 1995) v
+        "alpha": 9.19e-5,   # (Fei, 1995) v
+        "Cp": 1226.67,      # (NIST-JANAF) v
+        "k": 7.7,           # (Clauser & Huenges, 1995) v
+        "eta": 1e23,        # (Steinberger) v
+        "rho_0": 2334.0,    # (book) v
+        "T_0": 298.15,      # (book) v
+        "p_0": 101325       # (book) v
+    },
+
+    # ==========================================
+    # LAYER 3: UPPER MANTLE (Fo90 / En90 Endmembers)
+    # ==========================================
+    "Olivine": {
+        "layer": 3,
+        "rho": 3226.79,     # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "K": 128.0e9,       # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "alpha": 4.22e-5,   # (Fei, 1995) v
+        "Cp": 1696.20,      # (Berman & Brown, 1985) v
+        "k": 5.2,           # (Hofmeister, 1999) v
+        "eta": 1e21,        # (Steinberger) v
+        "rho_0": 3226.79,   # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "T_0": 298.15,      # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "p_0": 101325       # (Stixrude & Lithgow-Bertelloni, 2011) v
+    },
+    "Pyroxene": {
+        "layer": 3,
+        "rho": 3203.10,     # (Stixrude & Lithgow-Bertelloni, 2011 - orthopyroxene En90) v
+        "K": 107.0e9,       # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "alpha": 1.67e-5,   # (Fei, 1995) v
+        "Cp": 1663.46,      # (Berman & Brown, 1985 - high-T mantle value) v
+        "k": 4.5,           # (Hofmeister, 1999) v
+        "eta": 1e21,        # (Steinberger) v
+        "rho_0": 3203.10,   # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "T_0": 298.15,      # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "p_0": 101325       # (Stixrude & Lithgow-Bertelloni, 2011) v
+    },
+
+    # ==========================================
+    # LAYER 2: LOWER MANTLE (Bridgmanite & Ferropericlase)
+    # ==========================================
+    "Perovskite": {
+        "layer": 2,
+        "rho": 4139.59,     # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "K": 251.0e9,       # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "alpha": 2.2e-5,    # (Fei, 1995) v
+        "Cp": 514.56,       # (Berman & Brown, 1985 - high-T mantle value) v
+        "k": 15,            # (Edmund et al., 2024) v
+        "eta": 1e23,        # (Dumoulin) v
+        "rho_0": 4139.59,   # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "T_0": 298.15,      # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "p_0": 101325       # (Stixrude & Lithgow-Bertelloni, 2011) v
+    },
+    "Wustite": {
+        "layer": 2,
+        "rho": 5860.03,     # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "K": 179.0e9,       # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "alpha": 1.49e-5,   # (Fei, 1995) v
+        "Cp": 907.24,       # (Berman & Brown, 1985 - high-T mantle value) v
+        "k": 29,            # (Hsieh et al.) v
+        "eta": 1e23,        # (Dumoulin) v
+        "rho_0": 5860.03,   # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "T_0": 298.15,      # (Stixrude & Lithgow-Bertelloni, 2011) v
+        "p_0": 101325       # (Stixrude & Lithgow-Bertelloni, 2011) v
+    },
+
+    # ==========================================
+    # LAYER 1: LIQUID CORE (Ambient/Liquidus EoS Reference)
+    # ==========================================
+    "FeS": {
         "layer": 1,
-        "rho": 13000.0,
-        "K": 148.0e9,
-        "alpha": 1.0e-5,
-        "Cp": 800.0,
-        "k": 100.0,
-        "eta": 1.0e18,
-        "rho_0": 8300.0,
-        "T_0": 300.0,
-        "p_0": 1e5
+        "rho": 4900.0,      # (Shah et al., 2022) v
+        "K": 135.0e9,       # (Shah et al., 2022) v
+        "alpha": 6.50e-5,   # (Hauck et al., 2013 / liquid Fe-S alloy) x
+        "Cp": 711.58,       # (NIST-JANAF) v
+        "k": 4.0,          # (Manthilake, 2019) v
+        "eta": 1e-2,        # (de Wijs et al., 1998) v
+        "rho_0": 4900.0,    # (Shah et al., 2022) v
+        "T_0": 298.15,      # (Shah et al., 2021 - solid EoS reference) x
+        "p_0": 101325       # (Shah et al., 2021) x
     },
-    "liquid_iron": {
-        "layer": 2,
-        "rho": 7019.0,
-        "K": 109.7e9,
-        "alpha": 9.2e-5,
-        "Cp": 825.0,
-        "k": 100.0,
-        "eta": 1e-2,
-        "rho_0": 7019.0,
-        "T_0": 1811.0,
-        "p_0": 1e5
-    },
-    "FeS_troilite": {
-        "layer": 2,
-        "rho": 4900.0,
-        "K": 135.0e9,
-        "alpha": 5.5e-5,
-        "Cp": 850.0,
-        "k": 50.0,
-        "eta": 1e-2,
-        "rho_0": 4900.0,
-        "T_0": 300.0,
-        "p_0": 1e5
+    "FeO_core": {
+        "layer": 1,
+        "rho": 5989.0,      # (Shah et al., 2022) v
+        "K": 137.8e9,       # (Shah et al., 2022) v
+        "alpha": 5.50e-5,   # (Komabayashi, 2014 - liquid Fe-O core component) x
+        "Cp": 949.27,       # (NIST-JANAF - liquid FeO) v
+        "k": 40.0,          # (Pozzo et al., 2012 - liquid Fe-O outer core)
+        "eta": 1e-2,        # (de Wijs et al., 1998) v
+        "rho_0": 6000.0,    # (book) v
+        "T_0": 298.15,      # (book) v
+        "p_0": 101325       # (book) v
     },
     "FeSi": {
-        "layer": 2,
-        "rho": 6543.0,
-        "K": 230.6e9,
-        "alpha": 4.2e-5,
-        "Cp": 710.0,
-        "k": 60.0,
-        "eta": 1e-2,
-        "rho_0": 6543.0,
-        "T_0": 300.0,
-        "p_0": 1e5
-    },
-    "bridgmanite_MgSiO3": {
-        "layer": 3,
-        "rho": 4108.0,
-        "K": 251.0e9,
-        "alpha": 2.1e-5,
-        "Cp": 1250.0,
-        "k": 8.5,
-        "eta": 1.0e22,
-        "rho_0": 4108.0,
-        "T_0": 300.0,
-        "p_0": 1e5
-    },
-    "periclase_MgO": {
-        "layer": 3,
-        "rho": 3583.0,
-        "K": 160.2e9,
-        "alpha": 3.12e-5,
-        "Cp": 1280.0,
-        "k": 15.0,
-        "eta": 1.0e22,
-        "rho_0": 3583.0,
-        "T_0": 300.0,
-        "p_0": 1e5
-    },
-    "wustite_FeO": {
-        "layer": 3,
-        "rho": 5989.0,
-        "K": 137.8e9,
-        "alpha": 3.6e-5,
-        "Cp": 780.0,
-        "k": 6.0,
-        "eta": 1.0e22,
-        "rho_0": 5989.0,
-        "T_0": 300.0,
-        "p_0": 1e5
-    },
-    "olivine_forsterite_Mg2SiO4": {
-        "layer": 4,
-        "rho": 3227.0,
-        "K": 128.0e9,
-        "alpha": 2.8e-5,
-        "Cp": 1180.0,
-        "k": 4.2,
-        "eta": 1.0e20,
-        "rho_0": 3227.0,
-        "T_0": 300.0,
-        "p_0": 1e5
-    },
-    "orthopyroxene_enstatite_Mg2Si2O6": {
-        "layer": 4,
-        "rho": 3215.0,
-        "K": 111.0e9,
-        "alpha": 2.86e-5,
-        "Cp": 1150.0,
-        "k": 4.0,
-        "eta": 1.0e20,
-        "rho_0": 3215.0,
-        "T_0": 300.0,
-        "p_0": 1e5
-    },
-    "orthopyroxene_ferrosilite_Fe2Si2O6": {
-        "layer": 4,
-        "rho": 4014.0,
-        "K": 111.0e9,
-        "alpha": 2.86e-5,
-        "Cp": 950.0,
-        "k": 3.2,
-        "eta": 1.0e20,
-        "rho_0": 4014.0,
-        "T_0": 300.0,
-        "p_0": 1e5
-    },
-    "basalt_plagioclase_anorthite": {
-        "layer": 5,
-        "rho": 2900.0,
-        "K": 84.0e9,
-        "alpha": 1.4e-5,
-        "Cp": 1050.0,
-        "k": 2.0,
-        "eta": 1.0e24,
-        "rho_0": 2900.0,
-        "T_0": 300.0,
-        "p_0": 1e5
-    },
-    "basalt_clinopyroxene_diopside": {
-        "layer": 5,
-        "rho": 3278.0,
-        "K": 112.0e9,
-        "alpha": 2.3e-5,
-        "Cp": 1080.0,
-        "k": 3.5,
-        "eta": 1.0e24,
-        "rho_0": 3278.0,
-        "T_0": 300.0,
-        "p_0": 1e5
+        "layer": 1,
+        "rho": 6543.0,      # (Shah et al., 2022) v
+        "K": 230.6e9,       # (Shah et al., 2021) v
+        "alpha": 6.00e-5,   # (Hauck et al., 2013 / Dumay & Cramb, 1995 - liquid Fe-Si) x
+        "Cp": 835.0,        # (Pozzo et al., 2012 / NIST-JANAF liquid Fe-Si) x
+        "k": 45.0,          # (Pozzo et al., 2012 / de Koker et al., 2012 - liquid Fe-Si) x
+        "eta": 1e-2,        # (de Wijs et al., 1998) v
+        "rho_0": 6543.0,    # (Shah et al., 2022) v
+        "T_0": 298.15,      # (Shah et al., 2021) x
+        "p_0": 101325       # (Shah et al., 2021) x
     },
 }

@@ -19,7 +19,11 @@ import matplotlib.pyplot as plt
 
 import model_1 as m1
 
-T_bounds = np.array([5160.0, 4940.0, 3630.0, 1810.0, 1580.0, 740.0])
+T_bounds = np.array([5160.0, # Aitta
+                     3630.0, # Aitta, referenced in Dumoulin
+                     1830.0, # Dumoulin, from figure 1
+                     920.0, # Dumoulin, gradient from 740
+                     740.0]) # Aitta
 
 
 def Ra(rho, alpha, g, DT, D, kappa, eta):
@@ -190,7 +194,7 @@ def iterate(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_l
     drho_last = drho
     rhos = []
     drhos = []
-    while drho > tol and count < count_max and drho <= 2.0 * drho_last:
+    while drho > tol and count < count_max and drho <= drho_last:
         drho_last = drho
         T, r = T_cont(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_layers)
         m, _ = m1.mass_cont(rho, r)
@@ -208,15 +212,15 @@ def iterate(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_l
         print(f"Maximum number of iterations reached, exited with relative difference of {drho}")
     if drho <= tol:
         print(f"Desired tolerance reached after {count} iteration(s) with a relative difference of {drho}")
-    if drho >= 2.0 * drho_last:
+    if drho >= drho_last:
         print(f"Iterations started to diverge: early stop was required after {count} iterations with a relative difference of {drho}")
 
     return rho
 
 def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref):
     x_0 = x_0_scaled * x_norm
-    t_layers = x_0[:5]
-    fractions = x_0[5:]
+    t_layers = x_0[:4]
+    fractions = x_0[4:]
     rho_layers = m1.char_comp(fractions, "rho")
     alpha_layers = m1.char_comp(fractions, "alpha")
     k_layers = m1.char_comp(fractions, "k")
@@ -242,7 +246,10 @@ def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref):
 
 if __name__ == "__main__":
     fractions = np.ones(12)
-    t_layers = np.array([1200.0e3, 2028.0e3, 2091.0e3, 693.0e3, 40.0e3])
+    t_layers = np.array([3228.0e3,  # From Aitta
+                         2091.0e3,  # From Aitta (5319 - 3228)
+                         703.0e3,  # From Aitta (6052 - rest)
+                         30.0e3])  # Aitta
     rho_layers = m1.char_comp(fractions, "rho")
     alpha_layers = m1.char_comp(fractions, "alpha")
     k_layers = m1.char_comp(fractions, "k")
