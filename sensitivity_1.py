@@ -7,44 +7,43 @@ import numpy as np
 import matplotlib.pyplot as plt
 import model_1 as m1
 
-change = 20 #[%]
-n = 10000
+change = 50 #[%]
+n = m1.n
 
-t_layers_l = np.load("t_layers_Low moi.npy")
-t_layers_h = np.load("t_layers_High moi.npy")
-t_layers_m = np.load("t_layers_Mean moi.npy")
-rho_layers_l = np.load("rho_layers_Low moi.npy")
-rho_layers_h = np.load("rho_layers_High moi.npy")
-rho_layers_m = np.load("rho_layers_Mean moi.npy")
+labels = ["low_moi", "mean_moi", "high_moi"]
 
-labels = np.array(["l", "h", "m"])
+moi_lst = []
+m_lst = []
+t_lst = []
+items = []
+count = 0
 
-m_l = []
-m_h = []
-m_m = []
-moi_l = []
-moi_h = []
-moi_m = []
-t_l = []
-t_h = []
-t_m = []
+for label in labels:
+    fractions = np.load(f"fractions_{label}.npy")
+    rho_layers = m1.char_comp(fractions, "rho")
+    t_layers = np.load(f"t_layers_{label}.npy")
 
-for i in range(3):
-    rho_layers = np.zeros(4)
-    t_layers = np.zeros(4)
-    t_list = []
-    exec(f"rho_layers = rho_layers_{labels[i]}")
-    exec(f"t_layers = t_layers_{labels[i]}")
-
-    for t in np.arange(t_layers[-1] * (1 - change*1e-2), t_layers[-1] * (1 + change*1e-2), 1e3):
+    for t in np.linspace(t_layers[-1] * (1 - change*1e-2), t_layers[-1] * (1 + change*1e-2), 10):
         t_layers_change = np.copy(t_layers)
         t_layers_change[-1] = t
         _, m, moi = m1.mass(t_layers_change, rho_layers, n)
-        exec(f"moi_{labels[i]}.append(moi[-1])")
-        exec(f"m_{labels[i]}.append(m[-1])")
-        exec(f"t_{labels[i]}.append(t)")
+        moi_lst.append(moi[-1])
+        m_lst.append(m[-1])
+        t_lst.append(t * 1e-3)
+        count += 1
+    items.append(count)
 
-    exec(f"plt.plot(t_{labels[i]}, m_{labels[i]})")
-    plt.show()
-    exec(f"plt.plot(t_{labels[i]}, moi_{labels[i]})")
-    plt.show()
+plt.plot(t_lst[:items[0]], m_lst[:items[0]], label="Low")
+plt.plot(t_lst[items[0]: items[1]], m_lst[items[0]: items[1]], label="Mean")
+plt.plot(t_lst[items[1]: items[2]], m_lst[items[1]: items[2]], label="High")
+plt.xlabel("Crust thickness [km]")
+plt.ylabel("Mass [kg]")
+plt.legend()
+plt.show()
+plt.plot(t_lst[:items[0]], moi_lst[:items[0]], label="Low")
+plt.plot(t_lst[items[0]: items[1]], moi_lst[items[0]: items[1]], label="Mean")
+plt.plot(t_lst[items[1]: items[2]], moi_lst[items[1]: items[2]], label="High")
+plt.xlabel("Crust thickness [km]")
+plt.ylabel("Mass [kg]")
+plt.legend()
+plt.show()

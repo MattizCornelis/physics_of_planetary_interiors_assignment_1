@@ -106,8 +106,8 @@ if __name__ == "__main__":
             f"MoI: {(moi_1[-1]-moi_target)/moi_target:.2e}, "
             f"R: {(r_m_1[-1]-R_ref)/R_ref:.2e}\n"
         )
-        np.save(f"t_layers_{label}_1", t_opt_1)
-        np.save(f"rho_layers_{label}_1", rho_opt_1)
+        np.save(f"t_layers_{label}", t_opt_1)
+        np.save(f"fractions_{label}", fractions_opt_1)
 
     model2_baseline = model1_solutions["mean_moi"]
     t_model2_base = model2_baseline[:4]
@@ -136,13 +136,11 @@ if __name__ == "__main__":
         p_0_layers = m1.char_comp(fractions_opt_2, "p_0")
         K_layers = m1.char_comp(fractions_opt_2, "K")
         rho_opt_20 = m2.eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T_opt_2, p_opt_2, r_opt_2, t_opt_2)
-        rho_opt_2, density_info = m2.iterate(
+        rho_opt_2 = m2.iterate(
             T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers,
             rho_opt_20, r_opt_2, t_opt_2, rho_0_layers, T_0_layers,
-            p_0_layers, K_layers, verbose=True, return_info=True,
+            p_0_layers, K_layers
         )
-        if not density_info["converged"]:
-            print("Model 2 profile is not converged; do not treat its fit errors as valid.")
         T_opt_2, r_opt_2 = m2.T_cont(
             T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers,
             rho_opt_2, r_opt_2, t_opt_2,
@@ -152,21 +150,13 @@ if __name__ == "__main__":
         p_opt_2_profile = m1.press_cont(rho_opt_2, r_opt_2, g_opt_2)
         layer_index = np.searchsorted(np.cumsum(t_opt_2), r_opt_2, side="left")
         R_out, m_out, moi_out = r_opt_2[-1], m_2[-1], moi_2[-1]
-        print(f"=== Model 2: {label} (T_core = {core_temperature:.0f} K, target MoI = {moi_ref_m:.3f}) ===")
-        print(f"t_layers [km]: {np.round(t_opt_2 * 1e-3, 2)} (R_out = {np.sum(t_opt_2) / 1e3:.2f} km)")
-        print(f"rho_layers (model 2) [kg/m3]: {np.round(rho_opt_2, 1)}")
+        print(f"=== Model 2: {label} (T_core = {core_temperature:.0f} K) ===")
+        print(f"t_layers [km]: {np.round(t_opt_2 * 1e-3, 2)}")
+        print(f"Fractions (model 2) [-]: {np.round(fractions_opt_2, 1)}")
         print(
             f"Rel errors (model 2) -> M: {(m_2[-1] - m_ref) / m_ref:.2e}, "
             f"MoI: {(moi_2[-1] - moi_ref_m) / moi_ref_m:.2e}, "
             f"R: {(r_opt_2[-1] - R_ref) / R_ref:.2e}\n"
         )
-        np.save(f"t_layers_{label}_2", t_opt_2)
-        np.save(f"rho_layers_{label}_2", rho_opt_2)
-        np.savez(
-            f"profile_{label}_2.npz",
-            radius_m=r_opt_2, pressure_Pa=p_opt_2_profile, gravity_m_s2=g_opt_2,
-            density_kg_m3=rho_opt_2, temperature_K=T_opt_2,
-            layer_thickness_m=t_opt_2, layer_index=layer_index,
-            mineral_fractions=fractions_opt_2,
-            mineral_names=np.array(list(comp.minerals.keys())),
-        )
+        np.save(f"t_layers_{label}", t_opt_2)
+        np.save(f"fractions_{label}", fractions_opt_2)

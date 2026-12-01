@@ -186,7 +186,7 @@ def eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T, p, r, t
     rho_layers = np.concatenate(rho_list)
     return rho_layers
 
-def iterate(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_layers, rho_0_layers, T_0_layers, p_0_layers, K_layers, verbose=False, return_info=False):
+def iterate(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_layers, rho_0_layers, T_0_layers, p_0_layers, K_layers):
     count = 0
     tol = 1e-8
     count_max = 100
@@ -215,16 +215,13 @@ def iterate(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_l
             converged = True
             break
 
-    info = {"converged": converged, "diverged": diverged, "iterations": count, "relative_change": drho}
-    if verbose and count >= count_max and not converged:
+    if count >= count_max and not converged:
         print(f"Maximum number of iterations reached, exited with relative difference of {drho}")
-    if verbose and converged:
+    if converged:
         print(f"Desired tolerance reached after {count} iteration(s) with a relative difference of {drho}")
-    if verbose and diverged:
+    if diverged:
         print(f"Iterations started to diverge: early stop was required after {count} iterations with a relative difference of {drho}")
 
-    if return_info:
-        return rho, info
     return rho
 
 def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref, T_bounds=None):
@@ -247,12 +244,10 @@ def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref, T_bounds=None):
     p_0_layers = m1.char_comp(fractions, "p_0")
     K_layers = m1.char_comp(fractions, "K")
     rho = eos(rho_0_layers, T_0_layers, p_0_layers, alpha_layers, K_layers, T, p, r, t_layers)
-    rho, iteration_info = iterate(
+    rho = iterate(
         T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho, r, t_layers,
-        rho_0_layers, T_0_layers, p_0_layers, K_layers, return_info=True,
+        rho_0_layers, T_0_layers, p_0_layers, K_layers,
     )
-    if not iteration_info["converged"]:
-        return 1e3 + min(iteration_info["relative_change"], 1e3)
     m, moi = m1.mass_cont(rho, r)
     R_out, m_out, moi_out = r[-1], m[-1], moi[-1]
     m_err = (m_out - m_ref) / m_ref

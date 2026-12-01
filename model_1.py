@@ -11,7 +11,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import composition as comp
 
-n = 10000
+n = 100000
 
 def dM(r, rho):
     return 4 * np.pi * rho * r ** 2
