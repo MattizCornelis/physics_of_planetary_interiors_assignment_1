@@ -33,7 +33,7 @@ def make_obj(m_t, moi_t):
         return ((m[-1] - m_t) / m_t)**2 + (1e2 * (moi[-1] - moi_t) / moi_t)**2
     return obj
 
-for m_t, c_t in zip(m_obs, moi_obs):
-    sol = sp.optimize.minimize(make_obj(m_t, c_t), x0=[t_layers[0] / 1e6],
+for m_t, moi_t in zip(m_obs, moi_obs):
+    sol = sp.optimize.minimize(make_obj(m_t, moi_t), x0=[t_layers[0] / 1e6],
                    method="L-BFGS-B")
     print(f"core radius = {sol.x[0]*1e3:.1f} km, cost = {sol.fun:.3e}")
