@@ -44,11 +44,7 @@ def dT_conv(alpha, g, T, Cp):
 
 def compute_T_profile_step(q, T_core, t_layers_surf, rho_layers_surf, z_grid, g_grid,
                            etas, alphas, ks, Cps):
-    """
-    Computes piecewise temperature derivatives and layer thicknesses for a given
-    surface heat flux q and gravity profile g(z). Tracks the actual top-of-layer
-    temperature sequentially so convective adiabats use realistic interior temperatures.
-    """
+
     z_bounds = np.concatenate(([0.0], np.cumsum(t_layers_surf)))
 
     g_layers = np.array([
@@ -56,7 +52,6 @@ def compute_T_profile_step(q, T_core, t_layers_surf, rho_layers_surf, z_grid, g_
         for i in range(len(t_layers_surf))
     ])
 
-    # Initial linear estimate only used to get initial DT for Rayleigh number
     Ts_init = Tz(z_bounds[0], z_bounds[-1], T_surf, T_core, z_bounds)
     DTs_init = Ts_init[1:] - Ts_init[:-1]
 
@@ -76,15 +71,13 @@ def compute_T_profile_step(q, T_core, t_layers_surf, rho_layers_surf, z_grid, g_
             T_curr += dT_dz * t_layers_surf[i]
         elif layer_type in ("convective", "unstable"):
             du_curr = du(t_layers_surf[i], Ras[i])
-            # Top conductive boundary layer
             dT_dz_cond = q / ks[i]
             derivatives.append(dT_dz_cond)
             thicknesses.append(du_curr)
             T_top_conv = T_curr + dT_dz_cond * du_curr
 
-            # Convective interior using midpoint temperature estimate of the convecting region
             d_conv = t_layers_surf[i] - 2.0 * du_curr
-            # Two-step predictor-corrector for midpoint adiabatic temperature
+
             dT_dz_ad0 = dT_conv(alphas[i], g_layers[i], T_top_conv, Cps[i])
             T_mid_conv = T_top_conv + 0.5 * dT_dz_ad0 * d_conv
             dT_dz_ad = dT_conv(alphas[i], g_layers[i], T_mid_conv, Cps[i])
@@ -92,7 +85,6 @@ def compute_T_profile_step(q, T_core, t_layers_surf, rho_layers_surf, z_grid, g_
             derivatives.append(dT_dz_ad)
             thicknesses.append(d_conv)
 
-            # Bottom conductive boundary layer
             derivatives.append(dT_dz_cond)
             thicknesses.append(du_curr)
 
@@ -130,16 +122,12 @@ def solve_temperature_on_grid(T_core, t_layers_surf, rho_layers_surf, r_grid, g_
 
 
 def eos_density(rho_0, alpha_T, K, dT, dp):
-    """Linear equation of state: rho = rho_0 * (1 - alpha_T * dT + dP / K)."""
+
     return rho_0 * (1.0 - alpha_T * dT + dp / K)
 
 
 def coupled_interior_model(T_core, T_means, p_means, t_layers, n=10000, tol=1e-3, max_iter=50, relax=0.5):
-    """
-    Iteratively solves the coupled mass-gravity-pressure-temperature-density system.
-    Uses a shared per-layer reference state (T_means, p_means) and guards against divergence.
-    """
-    # Layer definitions ordered center -> surface (Core, Lower Mantle, Upper Mantle, Crust)
+
     rho0_layers = np.array([10600.0, 4900.0, 3378.0, 2950.0])
     alpha_layers = np.array([1.0e-5, 3.0e-5, 3.0e-5, 2.5e-5])
     K_layers = np.array([350e9, 200e9, 160e9, 150e9])
@@ -147,27 +135,23 @@ def coupled_interior_model(T_core, T_means, p_means, t_layers, n=10000, tol=1e-3
     k_layers = np.array([80.0, 9.5, 4.2, 3.0])
     Cp_layers = np.array([800.0, 1200.0, 1200.0, 1200.0])
 
-    # Surface -> center ordering for thermal boundary layer analysis
     t_layers_surf = t_layers[::-1]
     etas_surf = eta_layers[::-1]
     alphas_surf = alpha_layers[::-1]
     ks_surf = k_layers[::-1]
     Cps_surf = Cp_layers[::-1]
 
-    # Uniform radial grid from center (0) to surface (R)
     R = np.sum(t_layers)
     r_grid = np.linspace(0.0, R, n)
     bounds = np.cumsum(t_layers)
     layer_idx = np.minimum(np.searchsorted(bounds, r_grid, side="right"), len(t_layers) - 1)
 
-    # Map layer properties and shared reference state onto the radial grid
     rho_0 = rho0_layers[layer_idx]
     alpha_r = alpha_layers[layer_idx]
     K_r = K_layers[layer_idx]
     T_ref = T_means[layer_idx]
     p_ref = p_means[layer_idx]
 
-    # 1. Start with constant-density model and compute initial valid profiles
     rho_curr = rho_0.copy()
     q_curr = 0.05
 
@@ -175,8 +159,7 @@ def coupled_interior_model(T_core, T_means, p_means, t_layers, n=10000, tol=1e-3
     g_r = m1.gravity(M_r, r_grid)
     p_r = m1.press_cont(rho_curr, r_grid, g_r)
     rho_layers_surf = np.array([
-        np.mean(rho_curr[layer_idx == idx]) for idx in range(len(t_layers))
-    ])[::-1]
+        np.mean(rho_curr[layer_idx == idx]) for idx in range(len(t_layers))])[::-1]
     T_r, q_curr = solve_temperature_on_grid(
         T_core, t_layers_surf, rho_layers_surf, r_grid, g_r,
         etas_surf, alphas_surf, ks_surf, Cps_surf, q_guess=q_curr
@@ -197,13 +180,11 @@ def coupled_interior_model(T_core, T_means, p_means, t_layers, n=10000, tol=1e-3
     prev_diff = np.inf
 
     for iteration in range(1, max_iter + 1):
-        # Compute candidate density update relative to fixed shared reference state
         dT = T_r - T_ref
         dp = p_r - p_ref
         rho_target = eos_density(rho_0, alpha_r, K_r, dT, dp)
         rho_next = (1.0 - relax) * rho_curr + relax * rho_target
 
-        # Guard against NaNs/Infs or unphysical density values
         if not np.all(np.isfinite(rho_next)) or np.any(rho_next <= 0.0) or np.any(rho_next > 1e5):
             print(f"T_core={T_core:.0f} K: density overflow/unphysical at iter {iteration}; "
                   f"stopping and using last valid profile.")
@@ -211,13 +192,11 @@ def coupled_interior_model(T_core, T_means, p_means, t_layers, n=10000, tol=1e-3
 
         max_diff = np.max(np.abs(rho_next - rho_curr))
 
-        # Guard against divergence (growing residual)
         if iteration > 1 and max_diff > prev_diff:
             print(f"T_core={T_core:.0f} K: density began diverging at iter {iteration} "
                   f"(diff {prev_diff:.3e} -> {max_diff:.3e}); using last valid profile.")
             return last_valid
 
-        # Advance state and integrate upward/downward/temperature
         rho_curr = rho_next
         prev_diff = max_diff
 
@@ -260,7 +239,6 @@ def coupled_interior_model(T_core, T_means, p_means, t_layers, n=10000, tol=1e-3
 
 
 def simple_T(T_core, n=None):
-    """Computes average temperature and pressure per layer (center -> surface) from the constant-density baseline."""
     if n is None:
         n = m1.n
 
@@ -288,13 +266,11 @@ def simple_T(T_core, n=None):
     p_r = m1.press_cont(rho_curr, r_grid, g_r)
 
     rho_layers_surf = np.array([
-        np.mean(rho_curr[layer_idx == idx]) for idx in range(len(t_layers))
-    ])[::-1]
+        np.mean(rho_curr[layer_idx == idx]) for idx in range(len(t_layers))])[::-1]
 
     T_r, _ = solve_temperature_on_grid(
         T_core, t_layers_surf, rho_layers_surf, r_grid, g_r,
-        etas_surf, alphas_surf, ks_surf, Cps_surf, q_guess=0.05
-    )
+        etas_surf, alphas_surf, ks_surf, Cps_surf, q_guess=0.05)
 
     T_avg_layers = np.array([np.mean(T_r[layer_idx == idx]) for idx in range(len(t_layers))])
     p_avg_layers = np.array([np.mean(p_r[layer_idx == idx]) for idx in range(len(t_layers))])
@@ -309,11 +285,9 @@ if __name__ == "__main__":
 
     T_means, p_means = simple_T(T_mean, n=m1.n)
 
-    models = [
-        ("min", T_min),
+    models = [("min", T_min),
         ("mean", T_mean),
-        ("max", T_max),
-    ]
+        ("max", T_max),]
 
     results = {}
     for label, Tc in models:

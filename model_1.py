@@ -137,7 +137,6 @@ def moi_ana(t_layers, rho_layers, n):
     )
 
 def pres_ana(t_layers, rho_layers, n):
-    """Exact hydrostatic pressure for piecewise-constant spherical shells."""
     G = 6.674e-11
     t_layers = np.asarray(t_layers, dtype=float)
     rho_layers = np.asarray(rho_layers, dtype=float)
@@ -147,7 +146,6 @@ def pres_ana(t_layers, rho_layers, n):
     layer_mass = (4 * np.pi / 3) * rho_layers * (bounds**3 - r_inner**3)
     cumulative_inner_mass = np.r_[0.0, np.cumsum(layer_mass)[:-1]]
 
-    # Pressure at each shell's outer boundary, accumulated inward from P(R)=0.
     pressure_outer = np.zeros_like(rho_layers, dtype=float)
     pressure_at_inner = 0.0
     for i in range(len(rho_layers) - 1, -1, -1):
@@ -171,7 +169,6 @@ def pres_ana(t_layers, rho_layers, n):
     )
 
 def gravity_ana(t_layers, rho_layers, n):
-    """Exact gravity profile from the enclosed mass of the layered sphere."""
     G = 6.674e-11
     r = np.linspace(0, np.sum(t_layers), n)
     m = mass_ana(t_layers, rho_layers, n)
