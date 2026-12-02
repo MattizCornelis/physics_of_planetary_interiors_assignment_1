@@ -79,7 +79,6 @@ def mass(t_layers, rho_layers, n):
     return r_log, mass_log, moi_log
 
 def bulk_mass_moi(t_layers, rho_layers):
-    """Exact total mass and normalized moment of inertia for constant-density shells."""
     r_outer = np.cumsum(t_layers)
     r_inner = np.r_[0.0, r_outer[:-1]]
     mass = np.sum((4 * np.pi / 3) * rho_layers * (r_outer**3 - r_inner**3))
@@ -129,6 +128,70 @@ def press_cont(rho, r, g_lst):
     increments = np.asarray(rho) * np.asarray(g_lst) * dr
     return np.cumsum(increments[::-1])[::-1] - increments
 
+def mass_ana(t_layers, rho_layers, n):
+    r = np.linspace(0, np.sum(t_layers), n)
+    bounds = np.cumsum(t_layers)
+    m_log = []
+    r_log = []
+    last_idx = 0
+    m_ref = 0
+    r_ref = 0
+    for i, rs in enumerate(r):
+        layer_idx = np.minimum(np.searchsorted(bounds, rs, side="right"), len(rho_layers) - 1)
+        rho_curr = rho_layers[layer_idx]
+        if layer_idx != last_idx:
+            m_ref = m_log[-1]
+            r_ref = r_log[-1]
+            last_idx = layer_idx
+        m_log.append(m_ref + 4 * np.pi / 3 * rho_curr * (rs ** 3 - r_ref ** 3))
+        r_log.append(rs)
+    return np.array(m_log)
+
+def moi_ana(t_layers, rho_layers, n):
+    r = np.linspace(0, np.sum(t_layers), n)
+    bounds = np.cumsum(t_layers)
+    moi_log = []
+    r_log = []
+    last_idx = 0
+    moi_ref = 0
+    r_ref = 0
+    for i, rs in enumerate(r):
+        layer_idx = np.minimum(np.searchsorted(bounds, rs, side="right"), len(rho_layers) - 1)
+        rho_curr = rho_layers[layer_idx]
+        if layer_idx != last_idx:
+            moi_ref = moi_log[-1]
+            r_ref = r_log[-1]
+            last_idx = layer_idx
+        moi_log.append(moi_ref + 8 * np.pi / 15 * rho_curr * (rs ** 5 - r_ref ** 5))
+        r_log.append(rs)
+    return np.array(moi_log)
+
+def pres_ana(t_layers, rho_layers, g, n):
+    r = np.linspace(0, np.sum(t_layers), n)
+    bounds = np.cumsum(t_layers)
+    p_log = []
+    r_log = []
+    last_idx = 0
+    p_ref = 0
+    r_ref = 0
+    for i, rs in enumerate(r):
+        layer_idx = np.minimum(np.searchsorted(bounds, rs, side="right"), len(rho_layers) - 1)
+        rho_curr = rho_layers[layer_idx]
+        if layer_idx != last_idx:
+            p_ref = p_log[-1]
+            r_ref = r_log[-1]
+            last_idx = layer_idx
+        p_log.append(p_ref + rho_curr * g[i] * (rs - r_ref))
+        r_log.append(rs)
+    return np.array(p_log)
+
+def analytic(t_layers, rho_layers, n):
+    r = np.linspace(0, np.sum(t_layers), n)
+    m = mass_ana(t_layers, rho_layers, n)
+    moi = moi_ana(t_layers, rho_layers, n) / m[-1] / r[-1]**2
+    g = gravity(m, r)
+    p = pres_ana(t_layers, rho_layers, g, n)
+    return m, moi, p
 
 def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref):
     x_0 = x_0_scaled * x_norm
@@ -147,15 +210,16 @@ def print_plot(t_layers, rho_layers, n):
     g = gravity(M, r_M)
     r_p, p = pressure(t_layers, rho_layers, n, g, r_M)
 
+    m_ana, c_ana, p_ana = analytic(t_layers, rho_layers, n)
+
     for i in range(len(r_M)):
         r_M[i] = r_M[i] * 1e-3
 
     for i in range(len(r_p)):
         r_p[i] = r_p[i] * 1e-3
         p[i] = p[i] * 1e-9
+        p_ana[i] = p_ana[i] * 1e-9
 
-    print(len(r_M), len(r_p), len(M), len(p))
-    print(r_M[0], r_M[-1], r_p[0], r_p[-1])
     print("--- Model Output Values ---")
     print(f"Total Mass: {M[-1]:.4e} kg")
     print(f"Total Mass Moment of Inertia: {moi[-1]:.4}")
@@ -163,12 +227,20 @@ def print_plot(t_layers, rho_layers, n):
     print(f"Total Surface Gravity: {g[-1]:.4} m/s^2")
     print(f"Core pressure: {max(p):.4} Pa")
 
-    plt.plot(r_M, M)
+    print("--- Analytical Results ---")
+    print(f"Total Mass: {m_ana[-1]:.4e} kg")
+    print(f"Total Mass Moment of Inertia: {c_ana[-1]:.4}")
+    print(f"Core pressure: {max(p_ana):.4} Pa")
+
+    plt.plot(r_M, M, label="Numerical")
+    plt.plot(r_M, m_ana, label="Analytical")
     plt.xlabel('Radius [km]')
     plt.ylabel('Mass [kg]')
+    plt.legend()
     plt.show()
 
-    plt.plot(r_M, moi)
+    plt.plot(r_M, moi, label="Numerical")
+    plt.plot(r_M, c_ana, label="Analytical")
     plt.xlabel('Radius [km]')
     plt.ylabel('Moment of Inertia [-]')
     plt.show()
@@ -178,17 +250,20 @@ def print_plot(t_layers, rho_layers, n):
     plt.ylabel(r'Surface Gravity [$\frac{m}{s^2}$]')
     plt.show()
 
-    plt.plot(r_p, p)
+    plt.plot(r_p, p, label="Numerical")
+    plt.plot(r_p, p_ana, label="Analytical")
     plt.xlabel('Radius [km]')
     plt.ylabel('Pressure [GPa]')
     plt.show()
 
 if __name__ == '__main__':
-    t_layers = np.array([3228.0e3,  # From Aitta
-                         2091.0e3,  # From Aitta (5319 - 3228)
-                         703.0e3,  # From Aitta (6052 - rest)
-                         30.0e3])  # Aitta
-    fractions = np.ones(12)
-    rho_layers = char_comp(fractions, "rho") # [kg/m^3]
+    t_layers = np.array([3228.0e3,
+                         2091.0e3,
+                         673.0e3,
+                         60.0e3])
+    rho_layers = np.array([10600,
+                         4900,
+                         3378,
+                         2950])
 
     print_plot(t_layers, rho_layers, n)
