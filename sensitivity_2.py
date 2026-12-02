@@ -2,36 +2,45 @@ import numpy as np
 import matplotlib.pyplot as plt
 import model_1 as m1
 import model_2 as m2
+import scipy as sp
 
-T_0_l = 4610 # taken such that core temperature from Aitta is T_mean
-T_0_h = 5710 # Shah 2022
-T_0_m = (T_0_l + T_0_h) / 2
-core_Ts = [T_0_l, T_0_m, T_0_h]
-n = m1.n
-r_lst = []
-T_lst = []
 
-for T_core in core_Ts:
-    T_bounds = m2.T_bounds.copy()
-    T_bounds[0] = T_core
-    fractions = np.ones(12)
-    t_layers = np.array([3228.0e3,  # From Aitta
-                         2091.0e3,  # From Aitta (5319 - 3228)
-                         703.0e3,  # From Aitta (6052 - rest)
-                         30.0e3])  # Aitta
-    rho_layers = m1.char_comp(fractions, "rho")
-    alpha_layers = m1.char_comp(fractions, "alpha")
-    k_layers = m1.char_comp(fractions, "k")
-    Cp_layers = m1.char_comp(fractions, "Cp")
-    eta_layers = m1.char_comp(fractions, "eta")
-    T, r = m2.construct_T(T_bounds, alpha_layers, k_layers, Cp_layers, eta_layers, rho_layers,
-                                      t_layers, n)
-    r_lst.append(r * 1e-3)
-    T_lst.append(T)
-plt.plot(r_lst[0], T_lst[0], label="Low")
-plt.plot(r_lst[1], T_lst[1], label="Mean")
-plt.plot(r_lst[2], T_lst[2], label="High")
-plt.xlabel("Radius [km]")
-plt.ylabel("Core Temperature [K]")
-plt.legend()
-plt.show()
+T_min = 4940.0 - 70.0
+T_max = 6100.0
+T_mean = 0.5 * (T_min + T_max)
+
+Ts = np.array([T_min, T_mean, T_max])
+
+m_obs_min = 4.8669e24
+m_obs_max = 4.8680e24
+m_obs = (m_obs_min + m_obs_max) / 2.0
+moi_obs_min = 0.329
+moi_obs_max = 0.341
+moi_obs = (moi_obs_min + moi_obs_max) / 2.0
+
+t_layers = np.array([3228.0e3, 2091.0e3, 673.0e3, 60.0e3])
+rho_layers = np.array([10600.0, 4900.0, 3378.0, 2950.0])
+
+
+def make_obj(Tc):
+    def obj(x):
+        T_means, p_means = m2.simple_T(T_mean, n=m1.n)
+
+        t = t_layers.copy()
+        t[0] = x[0] * 1e6
+
+        res = m2.coupled_interior_model(Tc, T_means, p_means, t, n=m1.n)
+
+        m, moi = m1.mass_cont(res["rho"], res["r"])
+
+        return ((m[-1] - m_obs) / m_obs) ** 2 + ((moi[-1] - moi_obs) / moi_obs) ** 2
+    return obj
+
+for T_c in Ts:
+    sol = sp.optimize.minimize(lambda x: 1e6 * make_obj(T_c)(x), x0=[t_layers[0] / 1e6],
+                   method="L-BFGS-B", options={"ftol": 1e-15, "gtol": 1e-12})
+    ts = t_layers.copy()
+    ts[0] = sol.x[0] * 1e6
+    _, m, moi = m1.mass(ts, rho_layers, m1.n)
+    print("---RESULTS---")
+    print(f"core radius = {sol.x[0]*1e3:.1f} km, cost = {sol.fun:.3e}, mass error = {(m[-1] - m_obs) / m_obs:.3e}, moi error = {(moi[-1] - moi_obs) / moi_obs:.3e}")

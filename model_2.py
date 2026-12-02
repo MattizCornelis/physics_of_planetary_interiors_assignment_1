@@ -134,13 +134,12 @@ def eos_density(rho_0, alpha_T, K, dT, dp):
     return rho_0 * (1.0 - alpha_T * dT + dp / K)
 
 
-def coupled_interior_model(T_core, T_means, p_means, n=10000, tol=1e-3, max_iter=50, relax=0.5):
+def coupled_interior_model(T_core, T_means, p_means, t_layers, n=10000, tol=1e-3, max_iter=50, relax=0.5):
     """
     Iteratively solves the coupled mass-gravity-pressure-temperature-density system.
     Uses a shared per-layer reference state (T_means, p_means) and guards against divergence.
     """
     # Layer definitions ordered center -> surface (Core, Lower Mantle, Upper Mantle, Crust)
-    t_layers = np.array([3228.0e3, 2091.0e3, 673.0e3, 60.0e3])
     rho0_layers = np.array([10600.0, 4900.0, 3378.0, 2950.0])
     alpha_layers = np.array([1.0e-5, 3.0e-5, 3.0e-5, 2.5e-5])
     K_layers = np.array([350e9, 200e9, 160e9, 150e9])
@@ -308,7 +307,6 @@ if __name__ == "__main__":
     T_max = 6100.0
     T_mean = 0.5 * (T_min + T_max)
 
-    # Compute fixed reference T and p ONCE from the mean model
     T_means, p_means = simple_T(T_mean, n=m1.n)
 
     models = [
