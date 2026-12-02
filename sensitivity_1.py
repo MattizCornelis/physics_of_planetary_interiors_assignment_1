@@ -20,21 +20,20 @@ m_obs_max = 4.8680e24
 m_obs_mean = (m_obs_min + m_obs_max) / 2.0
 moi_obs_min = 0.327
 moi_obs_max = 0.342
-moi_obs_mean = (m_obs_min + m_obs_max) / 2.0
+moi_obs_mean = (moi_obs_min + moi_obs_max) / 2.0
 
 m_obs = [m_obs_min, m_obs_mean, m_obs_max]
 moi_obs = [moi_obs_min, moi_obs_mean, moi_obs_max]
 
-rcs = []
-rc_log = []
+def make_obj(m_t, moi_t):
+    def obj(x):
+        t = t_layers.copy()
+        t[0] = x[0] * 1e6
+        _, m, moi = m1.mass(t, rho_layers, n)
+        return ((m[-1] - m_t) / m_t)**2 + (1e2 * (moi[-1] - moi_t) / moi_t)**2
+    return obj
 
-for i in range(len(moi_obs)):
-    def obj(rc):
-        t_layers[0] = rc
-        r_m, m, moi = m1.mass(t_layers, rho_layers, n)
-        m_err = (m[-1] - m_obs[i]) / m_obs[i]
-        moi_err = (moi[-1] - moi_obs[i]) / moi_obs[i]
-        cost = m_err ** 2 + moi_err ** 2
-        return cost
-    sol = sp.optimize.minimize(obj, t_layers[0], method="SLSQP")
-    print(sol.x)
+for m_t, c_t in zip(m_obs, moi_obs):
+    sol = sp.optimize.minimize(make_obj(m_t, c_t), x0=[t_layers[0] / 1e6],
+                   method="L-BFGS-B")
+    print(f"core radius = {sol.x[0]*1e3:.1f} km, cost = {sol.fun:.3e}")
