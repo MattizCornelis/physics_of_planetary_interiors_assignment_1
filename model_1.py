@@ -97,7 +97,9 @@ def mass_cont(rho, r):
 
 def gravity(M, r):
     G = 6.674e-11
-    return G * np.array(M) / (np.array(r)**2)
+    r = np.asarray(r, dtype=float)
+    M = np.asarray(M, dtype=float)
+    return np.divide(G * M, r**2, out=np.zeros_like(r), where=r != 0)
 
 def pressure(t_layers, rho_layers, n, g_lst, r_lst):
     R = np.sum(t_layers)
@@ -129,69 +131,83 @@ def press_cont(rho, r, g_lst):
     return np.cumsum(increments[::-1])[::-1] - increments
 
 def mass_ana(t_layers, rho_layers, n):
+    t_layers = np.asarray(t_layers, dtype=float)
+    rho_layers = np.asarray(rho_layers, dtype=float)
     r = np.linspace(0, np.sum(t_layers), n)
     bounds = np.cumsum(t_layers)
-    m_log = []
-    r_log = []
-    last_idx = 0
-    m_ref = 0
-    r_ref = 0
-    for i, rs in enumerate(r):
-        layer_idx = np.minimum(np.searchsorted(bounds, rs, side="right"), len(rho_layers) - 1)
-        rho_curr = rho_layers[layer_idx]
-        if layer_idx != last_idx:
-            m_ref = m_log[-1]
-            r_ref = r_log[-1]
-            last_idx = layer_idx
-        m_log.append(m_ref + 4 * np.pi / 3 * rho_curr * (rs ** 3 - r_ref ** 3))
-        r_log.append(rs)
-    return np.array(m_log)
+    r_inner = np.r_[0.0, bounds[:-1]]
+    layer_mass = (4 * np.pi / 3) * rho_layers * (bounds**3 - r_inner**3)
+    cumulative_inner_mass = np.r_[0.0, np.cumsum(layer_mass)[:-1]]
+    layer_idx = np.minimum(np.searchsorted(bounds, r, side="right"), len(rho_layers) - 1)
+    return cumulative_inner_mass[layer_idx] + (4 * np.pi / 3) * rho_layers[layer_idx] * (
+        r**3 - r_inner[layer_idx]**3
+    )
 
 def moi_ana(t_layers, rho_layers, n):
+    t_layers = np.asarray(t_layers, dtype=float)
+    rho_layers = np.asarray(rho_layers, dtype=float)
     r = np.linspace(0, np.sum(t_layers), n)
     bounds = np.cumsum(t_layers)
-    moi_log = []
-    r_log = []
-    last_idx = 0
-    moi_ref = 0
-    r_ref = 0
-    for i, rs in enumerate(r):
-        layer_idx = np.minimum(np.searchsorted(bounds, rs, side="right"), len(rho_layers) - 1)
-        rho_curr = rho_layers[layer_idx]
-        if layer_idx != last_idx:
-            moi_ref = moi_log[-1]
-            r_ref = r_log[-1]
-            last_idx = layer_idx
-        moi_log.append(moi_ref + 8 * np.pi / 15 * rho_curr * (rs ** 5 - r_ref ** 5))
-        r_log.append(rs)
-    return np.array(moi_log)
+    r_inner = np.r_[0.0, bounds[:-1]]
+    layer_inertia = (8 * np.pi / 15) * rho_layers * (bounds**5 - r_inner**5)
+    cumulative_inner_inertia = np.r_[0.0, np.cumsum(layer_inertia)[:-1]]
+    layer_idx = np.minimum(np.searchsorted(bounds, r, side="right"), len(rho_layers) - 1)
+    return cumulative_inner_inertia[layer_idx] + (8 * np.pi / 15) * rho_layers[layer_idx] * (
+        r**5 - r_inner[layer_idx]**5
+    )
 
-def pres_ana(t_layers, rho_layers, g, n):
+def pres_ana(t_layers, rho_layers, n):
+    """Exact hydrostatic pressure for piecewise-constant spherical shells."""
+    G = 6.674e-11
+    t_layers = np.asarray(t_layers, dtype=float)
+    rho_layers = np.asarray(rho_layers, dtype=float)
     r = np.linspace(0, np.sum(t_layers), n)
     bounds = np.cumsum(t_layers)
-    p_log = []
-    r_log = []
-    last_idx = 0
-    p_ref = 0
-    r_ref = 0
-    for i, rs in enumerate(r):
-        layer_idx = np.minimum(np.searchsorted(bounds, rs, side="right"), len(rho_layers) - 1)
-        rho_curr = rho_layers[layer_idx]
-        if layer_idx != last_idx:
-            p_ref = p_log[-1]
-            r_ref = r_log[-1]
-            last_idx = layer_idx
-        p_log.append(p_ref + rho_curr * g[i] * (rs - r_ref))
-        r_log.append(rs)
-    return np.array(p_log)
+    r_inner = np.r_[0.0, bounds[:-1]]
+    layer_mass = (4 * np.pi / 3) * rho_layers * (bounds**3 - r_inner**3)
+    cumulative_inner_mass = np.r_[0.0, np.cumsum(layer_mass)[:-1]]
+
+    # Pressure at each shell's outer boundary, accumulated inward from P(R)=0.
+    pressure_outer = np.zeros_like(rho_layers, dtype=float)
+    pressure_at_inner = 0.0
+    for i in range(len(rho_layers) - 1, -1, -1):
+        pressure_outer[i] = pressure_at_inner
+        a = r_inner[i]
+        b = bounds[i]
+        c = cumulative_inner_mass[i] - (4 * np.pi / 3) * rho_layers[i] * a**3
+        c_term = 0.0 if a == 0.0 else c * (1.0 / a - 1.0 / b)
+        pressure_at_inner += G * rho_layers[i] * (
+            c_term + (2 * np.pi / 3) * rho_layers[i] * (b**2 - a**2)
+        )
+
+    layer_idx = np.minimum(np.searchsorted(bounds, r, side="right"), len(rho_layers) - 1)
+    a = r_inner[layer_idx]
+    b = bounds[layer_idx]
+    c = cumulative_inner_mass[layer_idx] - (4 * np.pi / 3) * rho_layers[layer_idx] * a**3
+    inverse_r = np.divide(1.0, r, out=np.zeros_like(r), where=r != 0)
+    c_term = c * (inverse_r - 1.0 / b)
+    return pressure_outer[layer_idx] + G * rho_layers[layer_idx] * (
+        c_term + (2 * np.pi / 3) * rho_layers[layer_idx] * (b**2 - r**2)
+    )
+
+def gravity_ana(t_layers, rho_layers, n):
+    """Exact gravity profile from the enclosed mass of the layered sphere."""
+    G = 6.674e-11
+    r = np.linspace(0, np.sum(t_layers), n)
+    m = mass_ana(t_layers, rho_layers, n)
+    g = np.divide(G * m, r**2, out=np.zeros_like(r), where=r != 0)
+    return r, g
 
 def analytic(t_layers, rho_layers, n):
     r = np.linspace(0, np.sum(t_layers), n)
     m = mass_ana(t_layers, rho_layers, n)
-    moi = moi_ana(t_layers, rho_layers, n) / m[-1] / r[-1]**2
-    g = gravity(m, r)
-    p = pres_ana(t_layers, rho_layers, g, n)
-    return m, moi, p
+    inertia = moi_ana(t_layers, rho_layers, n)
+    moi_factor = np.divide(
+        inertia, m * r**2, out=np.full_like(inertia, 2.0 / 5.0), where=(m * r**2) != 0
+    )
+    g = gravity_ana(t_layers, rho_layers, n)[1]
+    p = pres_ana(t_layers, rho_layers, n)
+    return r, m, moi_factor, g, p
 
 def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref):
     x_0 = x_0_scaled * x_norm
@@ -210,50 +226,51 @@ def print_plot(t_layers, rho_layers, n):
     g = gravity(M, r_M)
     r_p, p = pressure(t_layers, rho_layers, n, g, r_M)
 
-    m_ana, c_ana, p_ana = analytic(t_layers, rho_layers, n)
-
-    for i in range(len(r_M)):
-        r_M[i] = r_M[i] * 1e-3
-
-    for i in range(len(r_p)):
-        r_p[i] = r_p[i] * 1e-3
-        p[i] = p[i] * 1e-9
-        p_ana[i] = p_ana[i] * 1e-9
+    r_ana, m_ana, c_ana, g_ana, p_ana = analytic(t_layers, rho_layers, n)
+    r_M = np.asarray(r_M) * 1e-3
+    r_p = np.asarray(r_p) * 1e-3
+    r_ana = r_ana * 1e-3
+    p_gpa = np.asarray(p) * 1e-9
+    p_ana_gpa = p_ana * 1e-9
 
     print("--- Model Output Values ---")
     print(f"Total Mass: {M[-1]:.4e} kg")
-    print(f"Total Mass Moment of Inertia: {moi[-1]:.4}")
+    print(f"Moment of inertia factor: {moi[-1]:.4}")
     print(f"Total Radius: {r_M[-1]} km")
     print(f"Total Surface Gravity: {g[-1]:.4} m/s^2")
-    print(f"Core pressure: {max(p):.4} GPa")
+    print(f"Core pressure: {np.max(p_gpa):.4} GPa")
 
     print("--- Analytical Results ---")
     print(f"Total Mass: {m_ana[-1]:.4e} kg")
-    print(f"Total Mass Moment of Inertia: {c_ana[-1]:.4}")
-    print(f"Core pressure: {max(p_ana):.4} Pa")
+    print(f"Moment of inertia factor: {c_ana[-1]:.4}")
+    print(f"Core pressure: {np.max(p_ana_gpa):.4} GPa")
 
     plt.plot(r_M, M, label="Numerical")
-    plt.plot(r_M, m_ana, label="Analytical")
+    plt.plot(r_ana, m_ana, label="Analytical")
     plt.xlabel('Radius [km]')
     plt.ylabel('Mass [kg]')
     plt.legend()
     plt.show()
 
     plt.plot(r_M, moi, label="Numerical")
-    plt.plot(r_M, c_ana, label="Analytical")
+    plt.plot(r_ana, c_ana, label="Analytical")
     plt.xlabel('Radius [km]')
     plt.ylabel('Moment of Inertia [-]')
+    plt.legend()
     plt.show()
 
-    plt.plot(r_M, g)
+    plt.plot(r_M, g, label="Numerical")
+    plt.plot(r_ana, g_ana, label="Analytical")
     plt.xlabel('Radius [km]')
-    plt.ylabel(r'Surface Gravity [$\frac{m}{s^2}$]')
+    plt.ylabel(r'Gravity [$\frac{m}{s^2}$]')
+    plt.legend()
     plt.show()
 
-    plt.plot(r_p, p, label="Numerical")
-    plt.plot(r_p, p_ana, label="Analytical")
+    plt.plot(r_p, p_gpa, label="Numerical")
+    plt.plot(r_ana, p_ana_gpa, label="Analytical")
     plt.xlabel('Radius [km]')
     plt.ylabel('Pressure [GPa]')
+    plt.legend()
     plt.show()
 
 if __name__ == '__main__':
