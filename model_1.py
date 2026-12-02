@@ -243,6 +243,8 @@ def print_plot(t_layers, rho_layers, n):
     print("--- Analytical Results ---")
     print(f"Total Mass: {m_ana[-1]:.4e} kg")
     print(f"Moment of inertia factor: {c_ana[-1]:.4}")
+    print(f"Total Radius: {r_ana[-1]} km")
+    print(f"Total Surface Gravity: {g_ana[-1]:.4} m/s^2")
     print(f"Core pressure: {np.max(p_ana_gpa):.4} GPa")
 
     plt.plot(r_M, M, label="Numerical")
