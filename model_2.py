@@ -46,7 +46,6 @@ def T_profile(q, T_core):
     n = m1.n
     r_m, m, moi = m1.mass(t_layers, rho_layers, n)
     g = m1.gravity(m, r_m)
-    r_p, p = m1.pressure(t_layers, rho_layers, n, g, r_m)
 
     # Ordered from surface (crust) -> center (core)
     etas = np.array([1e23, 1e21, 3e22, 1e-2])
@@ -112,13 +111,6 @@ def eval_T(T_core):
 
     return z, T
 
-def print_plot(T_core, label):
-
-    z, T = eval_T(T_core)
-
-    plt.plot(T, z / 1e3, label=label)
-
-
 if __name__ == "__main__":
     T_min = 4940 - 70
     T_max = 6100
@@ -127,7 +119,8 @@ if __name__ == "__main__":
     labels = ["min", "mean", "max"]
     plt.figure(figsize=(6, 5))
     for i, T_core in enumerate(T_cores):
-        print_plot(T_core, labels[i])
+        z, T = eval_T(T_core)
+        plt.plot(T, z / 1e3, label=labels[i])
     plt.gca().invert_yaxis()
     plt.xlabel("Temperature [K]")
     plt.ylabel("Depth [km]")
