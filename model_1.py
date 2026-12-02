@@ -37,26 +37,6 @@ def Euler_moi(moi_0, r_0, dr, rho, dmoi):
     moi = moi_0 + dr * dmoi(r_0, rho)
     return r, moi
 
-def char_comp(fractions, key):
-    minerals = comp.minerals
-    layers = 0
-    rho_layers = []
-    for mineral in minerals:
-        if minerals[mineral]["layer"] > layers:
-            layers = minerals[mineral]["layer"]
-    for layer in range(layers):
-        rho_curr = []
-        j = 0
-        count = 0
-        for mineral in minerals:
-            if minerals[mineral]["layer"] == layer + 1:
-                rho_curr.append(minerals[mineral][key] * fractions[j])
-                count += fractions[j]
-            j += 1
-        rho_layers.append(np.sum(rho_curr) / count)
-    return np.array(rho_layers)
-
-
 def rho(rho_layers, t_layers, r):
     r_layers = np.cumsum(t_layers)
     if r >= r_layers[-1]:
@@ -208,18 +188,6 @@ def analytic(t_layers, rho_layers, n):
     g = gravity_ana(t_layers, rho_layers, n)[1]
     p = pres_ana(t_layers, rho_layers, n)
     return r, m, moi_factor, g, p
-
-def opt_obj(x_0_scaled, x_norm, n, R_ref, m_ref, moi_ref):
-    x_0 = x_0_scaled * x_norm
-    t_layers = x_0[:4]
-    fractions = x_0[4:]
-    rho_layers = char_comp(fractions, "rho")
-    m_out, moi_out = bulk_mass_moi(t_layers, rho_layers)
-    R_out = np.sum(t_layers)
-    m_err = (m_out - m_ref) / m_ref
-    moi_err = (moi_out - moi_ref) / moi_ref
-    R_err = (R_out - R_ref) / R_ref
-    return m_err**2 + (1e2 * moi_err)**2 + R_err**2
 
 def print_plot(t_layers, rho_layers, n):
     r_M, M, moi = mass(t_layers, rho_layers, n)
