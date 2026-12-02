@@ -18,8 +18,8 @@ n = m1.n
 m_obs_min = 4.8669e24
 m_obs_max = 4.8680e24
 m_obs_mean = (m_obs_min + m_obs_max) / 2.0
-moi_obs_min = 0.327
-moi_obs_max = 0.342
+moi_obs_min = 0.329
+moi_obs_max = 0.341
 moi_obs_mean = (moi_obs_min + moi_obs_max) / 2.0
 
 m_obs = [m_obs_min, m_obs_mean, m_obs_max]
