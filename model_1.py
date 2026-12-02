@@ -225,7 +225,7 @@ def print_plot(t_layers, rho_layers, n):
     print(f"Total Mass Moment of Inertia: {moi[-1]:.4}")
     print(f"Total Radius: {r_M[-1]} km")
     print(f"Total Surface Gravity: {g[-1]:.4} m/s^2")
-    print(f"Core pressure: {max(p):.4} Pa")
+    print(f"Core pressure: {max(p):.4} GPa")
 
     print("--- Analytical Results ---")
     print(f"Total Mass: {m_ana[-1]:.4e} kg")
